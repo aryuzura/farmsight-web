@@ -1,9 +1,9 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../api';
 
 const InventoryTable = () => {
   const [inventory, setInventory] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -75,6 +75,27 @@ const InventoryTable = () => {
       : String(value);
   };
 
+  // Pencarian berdasarkan kode, nama, tanggal (format tampilan), dan stok akhir.
+  const filteredInventory = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    if (!query) return inventory;
+
+    return inventory.filter((item) => {
+      const searchable = [
+        item.kode_produk,
+        item.nama_produk,
+        formatDate(item.tanggal_barang_keluar),
+        formatDate(item.tanggal_pemesanan),
+        formatNumber(item.stok_akhir ?? item.sisa_stok),
+      ];
+
+      return searchable.some((value) =>
+        String(value ?? '').toLowerCase().includes(query)
+      );
+    });
+  }, [inventory, searchTerm]);
+
   if (loading) {
     return (
       <div className="p-6 text-center text-gray-500">
@@ -107,11 +128,11 @@ const InventoryTable = () => {
         </h2>
 
         <span className="text-sm text-gray-500">
-          {inventory.length} data
+          {filteredInventory.length} dari {inventory.length} data
         </span>
       </div>
 
-      <p className="text-sm text-gray-500 mb-6">
+      <p className="text-sm text-gray-500 mb-4">
         Data inventaris dari backend FarmSight.
       </p>
 
@@ -120,67 +141,106 @@ const InventoryTable = () => {
           Belum ada data inventaris yang tersedia.
         </p>
       ) : (
-        <div className="overflow-auto max-h-96 rounded-lg border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50 sticky top-0 z-10">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
-                  ID Produk
-                </th>
+        <>
+          {/* Pencarian */}
+          <div className="relative mb-4">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+            </span>
 
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
-                  Nama Item
-                </th>
+            <input
+              type="text"
+              className="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 pl-10 text-gray-900"
+              placeholder="Cari ID produk, nama item, tanggal, atau stok..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
 
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
-                  Tanggal Produksi
-                </th>
+          <div className="overflow-auto max-h-96 rounded-lg border border-gray-200">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50 sticky top-0 z-10">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
+                    ID Produk
+                  </th>
 
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
-                  Tanggal Pesanan
-                </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
+                    Nama Item
+                  </th>
 
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
-                  Stok Tersedia
-                </th>
-              </tr>
-            </thead>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
+                    Tanggal Barang Keluar
+                  </th>
 
-            <tbody className="bg-white divide-y divide-gray-200">
-              {inventory.map((item, idx) => (
-                <tr
-                  key={`${item.kode_produk ?? 'item'}-${idx}`}
-                  className="hover:bg-gray-50"
-                >
-                  {/* ID Produk */}
-                  <td className="px-6 py-4 text-sm text-gray-900 whitespace-nowrap">
-                    {item.kode_produk ?? '-'}
-                  </td>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
+                    Tanggal Pesanan
+                  </th>
 
-                  {/* Nama Item */}
-                  <td className="px-6 py-4 text-sm font-medium text-blue-600">
-                    {item.nama_produk ?? '-'}
-                  </td>
-
-                  {/* Tanggal Produksi: tanggal barang masuk */}
-                  <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
-                    {formatDate(item.tanggal_barang_masuk)}
-                  </td>
-
-                  {/* Tanggal Pesanan */}
-                  <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
-                    {formatDate(item.tanggal_pemesanan)}
-                  </td>
-
-                  {/* Sisa stok pada siklus */}
-                  <td className="px-6 py-4 text-sm font-semibold text-gray-700 text-right whitespace-nowrap">
-                    {formatNumber(item.sisa_stok)}
-                  </td>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase whitespace-nowrap">
+                    Stok Akhir
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredInventory.map((item, idx) => (
+                  <tr
+                    key={`${item.kode_produk ?? 'item'}-${idx}`}
+                    className="hover:bg-gray-50"
+                  >
+                    {/* ID Produk */}
+                    <td className="px-6 py-4 text-sm text-gray-900 whitespace-nowrap">
+                      {item.kode_produk ?? '-'}
+                    </td>
+
+                    {/* Nama Item */}
+                    <td className="px-6 py-4 text-sm font-medium text-blue-600">
+                      {item.nama_produk ?? '-'}
+                    </td>
+
+                    {/* Tanggal barang keluar (tanggal barang masuk tidak lagi dicatat) */}
+                    <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
+                      {formatDate(item.tanggal_barang_keluar)}
+                    </td>
+
+                    {/* Tanggal Pesanan */}
+                    <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
+                      {formatDate(item.tanggal_pemesanan)}
+                    </td>
+
+                    {/* Stok akhir setelah transaksi */}
+                    <td className="px-6 py-4 text-sm font-semibold text-gray-700 text-right whitespace-nowrap">
+                      {formatNumber(item.stok_akhir ?? item.sisa_stok)}
+                    </td>
+                  </tr>
+                ))}
+
+                {filteredInventory.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-6 py-8 text-center text-sm text-gray-500"
+                    >
+                      Tidak ada data yang sesuai dengan pencarian.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

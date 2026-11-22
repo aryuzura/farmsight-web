@@ -425,7 +425,8 @@ const Dashboard = () => {
       const timestamp = getDateValue(item);
       const existing = latestInventoryByProduct.get(code);
 
-      if (!existing || timestamp > existing.timestamp) {
+      // >= : pada tanggal yang sama, baris yang datang belakangan (urut no_asal) dianggap terbaru.
+      if (!existing || timestamp >= existing.timestamp) {
         latestInventoryByProduct.set(code, {
           kode_produk: code,
           nama_produk: item.nama_produk ?? '-',
@@ -506,11 +507,11 @@ const Dashboard = () => {
       0
     );
 
-    const totalSisaStokSiklus = inventoryData.reduce(
-      (total, item) =>
-        total + (normalizeNumber(item.sisa_stok) ?? 0),
-      0
-    );
+    // Buku stok per transaksi: jumlah stok_akhir semua baris tidak bermakna,
+    // jadi dipakai stok akhir terbaru tiap produk.
+    const totalSisaStokSiklus = Array.from(
+      latestInventoryByProduct.values()
+    ).reduce((total, item) => total + (item.sisa_stok ?? 0), 0);
 
     const rasioPemakaianKeseluruhan =
       totalBarangMasuk > 0

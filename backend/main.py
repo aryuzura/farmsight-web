@@ -332,117 +332,38 @@ def calculate_forecast_revenue():
 
 def get_inventory_data():
 
+    """
+    Buku stok per transaksi (fact_stok_transaksi.csv): satu baris = satu
+    transaksi penjualan dengan stok_awal, jumlah_produk_masuk,
+    total_tersedia, demand_aktual_siklus, dan stok_akhir.
+    """
+
     try:
 
-        df = read_csv_data("fact_siklus_stok.csv")
+        df = read_csv_data("fact_stok_transaksi.csv")
 
+        df = normalize_code(df)
 
+        # Urut kronologis. no_asal = nomor urut transaksi, jadi baris terakhir
+        # per produk adalah catatan stok paling baru (termasuk pada tanggal yang sama).
+        if "no_asal" in df.columns:
 
-        # Koreksi tanggal jika format kolom ini digunakan.
+            df = numeric_column(df, "no_asal")
 
-        if {"order_date", "creation_date"}.issubset(df.columns):
+            df = df.sort_values("no_asal")
 
-            df["order_date"] = pd.to_datetime(
+        # Nama kolom lama yang masih dibaca frontend.
+        if "stok_akhir" in df.columns:
 
-                df["order_date"], errors="coerce"
+            df["sisa_stok"] = df["stok_akhir"]
 
-            )
+        if "flag_tidak_cocok_penjualan" in df.columns:
 
-            df["creation_date"] = pd.to_datetime(
+            df["flag_siklus_tidak_cocok"] = df["flag_tidak_cocok_penjualan"]
 
-                df["creation_date"], errors="coerce"
-
-            )
-
-
-
-            mask = (
-
-                df["order_date"].notna()
-
-                & df["creation_date"].notna()
-
-                & (df["order_date"] < df["creation_date"])
-
-            )
-
-            df.loc[mask, "order_date"] = df.loc[
-
-                mask, "creation_date"
-
-            ]
-
-
-
-            df["order_date"] = (
-
-                df["order_date"].dt.strftime("%Y-%m-%d")
-
-            )
-
-            df["creation_date"] = (
-
-                df["creation_date"].dt.strftime("%Y-%m-%d")
-
-            )
-
-
-
-        elif {"tanggal_pesan", "tanggal_produksi"}.issubset(df.columns):
-
-            df["tanggal_pesan"] = pd.to_datetime(
-
-                df["tanggal_pesan"], errors="coerce"
-
-            )
-
-            df["tanggal_produksi"] = pd.to_datetime(
-
-                df["tanggal_produksi"], errors="coerce"
-
-            )
-
-
-
-            mask = (
-
-                df["tanggal_pesan"].notna()
-
-                & df["tanggal_produksi"].notna()
-
-                & (df["tanggal_pesan"] < df["tanggal_produksi"])
-
-            )
-
-            df.loc[mask, "tanggal_pesan"] = df.loc[
-
-                mask, "tanggal_produksi"
-
-            ]
-
-
-
-            df["tanggal_pesan"] = (
-
-                df["tanggal_pesan"].dt.strftime("%Y-%m-%d")
-
-            )
-
-            df["tanggal_produksi"] = (
-
-                df["tanggal_produksi"].dt.strftime("%Y-%m-%d")
-
-            )
-
-
-
-        # Mempertahankan batas respons sebelumnya.
-
-        df = df.tail(500).copy()
-
+        # Mengirim semua baris (+/- 700). Pembatasan 500 baris dihapus karena
+        # total barang masuk / demand di frontend dijumlahkan dari data ini.
         return clean_records(df)
-
-
 
     except HTTPException:
 
@@ -474,7 +395,8 @@ def get_inventory_data():
 def get_forecast():
     try:
         produk = normalize_code(read_csv_data("dim_produk.csv"))
-        hasil = normalize_code(read_csv_data("hasil_pemodelan.csv"))
+        # hasil_pemodelan.csv hanya ada bila sel Croston/SBA tambahan dijalankan; opsional.
+        hasil = read_optional_csv("hasil_pemodelan.csv")
         model = normalize_code(read_csv_data("model_terbaik.csv"))
         stok = normalize_code(read_csv_data("safety_stock_rop.csv"))
 
@@ -498,7 +420,7 @@ def get_forecast():
 
         # RMSE dari hasil_pemodelan.csv; kolom Safety_Stock/ROP di file ini
         # diabaikan karena pada file tersebut nilainya kosong.
-        if {"kode_produk", "RMSE"}.issubset(hasil.columns):
+        if hasil is not None and {"kode_produk", "RMSE"}.issubset(hasil.columns):
             hasil_ringkas = hasil[["kode_produk", "RMSE"]].copy()
             hasil_ringkas = hasil_ringkas.drop_duplicates(
                 subset=["kode_produk"]
@@ -1261,7 +1183,7 @@ def get_dashboard_skor_operasional():
 
     try:
 
-        df = read_csv_data("fact_siklus_stok.csv")
+        df = read_csv_data("fact_stok_transaksi.csv")
 
 
 

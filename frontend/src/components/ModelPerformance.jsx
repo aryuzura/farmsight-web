@@ -150,13 +150,14 @@ const ModelPerfomance = () => {
       const code = getCode(item);
       if (!code) return;
 
-      const stock = normalizeNumber(item.sisa_stok);
+      const stock = normalizeNumber(item.stok_akhir ?? item.sisa_stok);
       if (stock === null) return;
 
       const timestamp = getDateValue(item);
       const existing = latestInventoryByProduct.get(code);
 
-      if (!existing || timestamp > existing.timestamp) {
+      // >= : pada tanggal yang sama, baris yang datang belakangan (urut no_asal) dianggap terbaru.
+      if (!existing || timestamp >= existing.timestamp) {
         latestInventoryByProduct.set(code, {
           kode_produk: code,
           sisa_stok: stock,
@@ -213,9 +214,30 @@ const ModelPerfomance = () => {
         ? (totalDemandAktual / totalBarangMasuk) * 100
         : null;
 
-    const siklusTidakCocok = inventory.filter(
-      (item) => Number(item.flag_siklus_tidak_cocok) === 1
+    // Selisih barang masuk vs demand aktual per produk, dihitung dari data API.
+    const selisihMap = new Map();
+    inventory.forEach((item) => {
+      const code = getCode(item);
+      if (!code) return;
+      const row = selisihMap.get(code) ?? { kode_produk: code, masuk: 0, demand: 0, baris: 0 };
+      row.masuk += normalizeNumber(item.jumlah_produk_masuk) ?? 0;
+      row.demand += normalizeNumber(item.demand_aktual_siklus) ?? 0;
+      row.baris += 1;
+      selisihMap.set(code, row);
+    });
+    const namaByCode = new Map(models.map((m) => [m.kode_produk, m.nama_produk]));
+    const selisihProduk = Array.from(selisihMap.values())
+      .map((row) => ({
+        ...row,
+        nama_produk: namaByCode.get(row.kode_produk) ?? row.kode_produk,
+        selisih: row.masuk - row.demand,
+        persen: row.masuk > 0 ? ((row.masuk - row.demand) / row.masuk) * 100 : null,
+      }))
+      .sort((a, b) => (b.persen ?? -Infinity) - (a.persen ?? -Infinity));
+    const produkSelisihTinggi = selisihProduk.filter(
+      (row) => row.persen !== null && row.persen > 20
     ).length;
+    const produkDianalisis = selisihProduk.filter((row) => row.masuk > 0).length;
 
     const siklusLeadTimeNegatif = inventory.filter(
       (item) => Number(item.flag_lt_negatif) === 1
@@ -240,7 +262,9 @@ const ModelPerfomance = () => {
       totalBarangMasuk,
       totalDemandAktual,
       rasioPemakaianKeseluruhan,
-      siklusTidakCocok,
+      selisihProduk,
+      produkSelisihTinggi,
+      produkDianalisis,
       siklusLeadTimeNegatif,
     };
   }, [models, inventory]);
@@ -347,15 +371,6 @@ const ModelPerfomance = () => {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className={cardClass}>
-            <p className="text-sm text-gray-500">
-              Produk dalam Respons Forecast
-            </p>
-            <p className="mt-2 text-3xl font-bold">
-              {summary.products.length}
-            </p>
-          </div>
-
-          <div className={cardClass}>
             <p className="text-sm text-gray-500">Model Tersedia</p>
             <p className="mt-2 text-3xl font-bold text-teal-700">
               {summary.modeledCount}
@@ -439,20 +454,25 @@ const ModelPerfomance = () => {
 
           <div className={cardClass}>
             <p className="text-sm text-gray-500">
-              Siklus dengan Ketidaksesuaian
+              Produk dengan Selisih &gt; 20%
             </p>
             <p className="mt-2 text-3xl font-bold text-amber-700">
-              {summary.siklusTidakCocok}
+              {summary.produkSelisihTinggi}
+              <span className="ml-1 text-base text-gray-400">
+                / {summary.produkDianalisis}
+              </span>
             </p>
             <p className="mt-2 text-xs text-gray-400">
-              Catatan dengan flag siklus tidak cocok
+              Dari produk yang memiliki barang masuk
             </p>
           </div>
         </div>
 
         <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
           <p>
-            <strong>Catatan interpretasi data:</strong> Total barang masuk
+            <strong>Catatan interpretasi data:</strong> Selisih masuk dan
+            demand belum dikurangi sisa stok, sehingga belum bisa dibaca
+            sebagai kelebihan persediaan yang pasti. Total barang masuk
             dan permintaan aktual merupakan akumulasi catatan siklus,
             bukan jumlah transaksi atau pendapatan. Catatan stok terakhir
             bukan jaminan stok fisik saat ini.
@@ -462,6 +482,59 @@ const ModelPerfomance = () => {
             Safety Stock tersedia untuk {summary.safetyStockCount} produk
             dan ROP tersedia untuk {summary.ropCount} produk.
           </p>
+        </div>
+      </section>
+
+      {/* SELISIH BARANG MASUK VS DEMAND PER PRODUK */}
+      <section className="rounded-2xl bg-white p-6 shadow-sm">
+        <h3 className="text-lg font-semibold text-gray-800">
+          Selisih Barang Masuk vs Demand Aktual per Produk
+        </h3>
+        <p className="mt-1 mb-4 text-sm text-gray-500">
+          Selisih = total barang masuk dikurangi total demand aktual dari data
+          inventaris. Diurutkan dari persentase selisih terbesar.
+        </p>
+
+        <div className="max-h-96 overflow-auto rounded-lg border border-gray-200">
+          <table className="min-w-full text-left text-sm text-gray-600">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-700 shadow-sm">
+              <tr>
+                <th className="whitespace-nowrap px-5 py-3">Kode</th>
+                <th className="whitespace-nowrap px-5 py-3">Nama Produk</th>
+                <th className="whitespace-nowrap px-5 py-3 text-right">Barang Masuk</th>
+                <th className="whitespace-nowrap px-5 py-3 text-right">Demand Aktual</th>
+                <th className="whitespace-nowrap px-5 py-3 text-right">Selisih</th>
+                <th className="whitespace-nowrap px-5 py-3 text-right">% Selisih</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.selisihProduk.map((row) => (
+                <tr key={row.kode_produk} className="border-b hover:bg-gray-50">
+                  <td className="px-5 py-3 font-medium text-gray-900">{row.kode_produk}</td>
+                  <td className="px-5 py-3 text-gray-800">{row.nama_produk}</td>
+                  <td className="px-5 py-3 text-right">{formatNumber(row.masuk)}</td>
+                  <td className="px-5 py-3 text-right">{formatNumber(row.demand)}</td>
+                  <td className="px-5 py-3 text-right">{formatNumber(row.selisih)}</td>
+                  <td
+                    className={`px-5 py-3 text-right ${
+                      row.persen !== null && row.persen > 20
+                        ? 'font-semibold text-amber-700'
+                        : ''
+                    }`}
+                  >
+                    {row.persen === null ? '-' : `${formatNumber(row.persen)}%`}
+                  </td>
+                </tr>
+              ))}
+              {summary.selisihProduk.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-gray-500">
+                    Belum ada data inventaris.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </section>
 

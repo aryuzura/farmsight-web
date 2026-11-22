@@ -11,28 +11,29 @@ penjualan,cleaning,harga_satuan kosong / <= 0,0,dikarantina (dibuang),
 penjualan,cleaning,"duplikat persis (semua kolom, kecuali nomor baris)",0,dikarantina (dibuang),
 penjualan,cleaning,verifikasi kolom tanpa nama = selisih hari pesan->keluar,0,terverifikasi,cocok 709 dari 709 baris
 penjualan,cleaning,tanggal keluar < tanggal pemesanan,0,ditandai; selisih_hari dikosongkan,
-penjualan,cleaning,total_transaksi != jumlah x harga - diskon,5,ditandai,
-penjualan,cleaning,tanggal barang keluar setelah 2026-10-26 (masa depan),0,dikeluarkan dari pemodelan,"periksa: salah ketik tahun/bulan, atau pesanan terjadwal?"
+penjualan,cleaning,total_transaksi != jumlah x harga - diskon,0,ditandai,
+penjualan,cleaning,tanggal barang keluar setelah 2026-11-22 (masa depan),0,dikeluarkan dari pemodelan,"periksa: salah ketik tahun/bulan, atau pesanan terjadwal?"
 penjualan,cleaning,ringkasan,0,selesai,709 baris awal -> 709 baris lolos validitas
 stok,cleaning,header ganda (mis. tanggal_pemesanantanggal_pemesanan),0,diperbaiki,
 stok,cleaning,baris kosong total,0,dikarantina (dibuang),
 stok,cleaning,kode_produk tidak ada di data penjualan,0,ditandai,
-stok,cleaning,tanggal ambigu (mm/dd vs dd/mm) -> dipilih tafsiran terdekat dengan baris tetangga,186,diperbaiki,
+stok,cleaning,tanggal dibaca ulang karena format mm/dd tidak cocok dgn selisih hari CSV,2,diperbaiki,
 stok,cleaning,kolom kunci kosong,0,dikarantina (dibuang),
-stok,cleaning,jumlah_produk_masuk <= 0,0,dikarantina (dibuang),
+stok,cleaning,jumlah_produk_masuk / stok_awal negatif,0,dikarantina (dibuang),
 stok,cleaning,demand_aktual_siklus negatif,0,dikarantina (dibuang),
-stok,cleaning,duplikat persis,0,dikarantina (dibuang),
-stok,cleaning,"batch ganda (kode_produk + tanggal keluar sama) -> digabung, jumlah dijumlahkan",1,digabung,2 baris -> 1 batch
-stok,cleaning,demand siklus > jumlah masuk,6,ditandai,
-stok,cleaning,tanggal keluar < tanggal masuk,0,ditandai,cek pencatatan; bukan dibuang
-stok,cleaning,barang jadi/masuk SEBELUM tanggal pesanan pelanggan (lead time negatif),1,ditandai; dikecualikan dari perhitungan lead time,barang sudah jadi sebelum ada pesanan pelanggan (stok siap) -> bukan waktu tunggu pesanan; dikecualikan dari lead time
-stok,cleaning,stok terpakai < 10% dari yang masuk,3,ditandai,bisa overstock nyata atau salah ketik jumlah masuk
-stok,cleaning,tanggal setelah 2026-10-26 (masa depan),0,dikeluarkan dari pemodelan,
-stok,cleaning,ringkasan,0,selesai,174 baris awal -> 173 baris lolos validitas
+stok,cleaning,"beberapa transaksi per (produk, pesan, keluar) yang sama",181,"ditandai (informasi; tidak dibuang, 1 baris = 1 transaksi)",
+stok,cleaning,tanggal keluar < tanggal pemesanan (lead time negatif),0,ditandai; dikecualikan dari perhitungan lead time,
+stok,cleaning,stok_awal + jumlah_masuk != total_tersedia,0,ditandai,
+stok,cleaning,total_tersedia - demand != stok_akhir,0,ditandai,
+stok,cleaning,demand > total_tersedia (stok akhir negatif / kehabisan),0,ditandai,
+stok,cleaning,stok_awal != stok_akhir baris sebelumnya (produk sama; urutan file),288,ditandai,sisa akhir bulan dibagikan/dipakai sendiri (rantai stok putus di awal bulan); lihat uji di Tahap 3; bukan dibuang
+stok,cleaning,tanggal setelah 2026-11-22 (masa depan),0,dikeluarkan dari pemodelan,
+stok,cleaning,ringkasan,0,selesai,709 baris awal -> 709 baris lolos validitas
 tenaga_kerja,cleaning,validasi,0,ok,jumlah tenaga kerja = 10
 integrasi,integration,produk tidak terjual > 26 minggu terakhir,15,ditandai,"apakah produk dihentikan? jika ya, jangan diprediksi"
 integrasi,integration,satuan penjualan != satuan stok,0,ditandai,
-integrasi,integration,demand_aktual_siklus != jumlah penjualan dalam siklus,9,ditandai,cocok 164 dari 173 batch
-integrasi,integration,lead time < 1.0 hari dinaikkan ke lantai,34,diubah,median 0 hari (barang jadi di hari pesanan) -> ROP/SS = 0; dinaikkan ke lantai perencanaan
+integrasi,integration,baris stok tanpa pasangan di penjualan,0,ditandai,
+integrasi,integration,demand_aktual_siklus != jumlah penjualan pada transaksi yang sama,0,ditandai,cocok 709 dari 709 baris
+integrasi,integration,lead time < 1.0 hari dinaikkan ke lantai,32,diubah,median 0 hari (barang diserahkan di hari pesanan) -> ROP/SS = 0; dinaikkan ke lantai perencanaan
 integrasi,integration,"uji integritas (grain, kode yatim, rekonsiliasi total)",0,lolos,
-transformasi,outlier,"outlier IQR(log1p) per produk, batas dari train",1,dicap (winsorize) di train saja,"terdeteksi total 2 (termasuk test, tidak dicap)"
+transformasi,outlier,"outlier IQR(log1p) per produk, batas dari train",0,dicap (winsorize) di train saja,"terdeteksi total 1 (termasuk test, tidak dicap)"
