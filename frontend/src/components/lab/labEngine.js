@@ -230,6 +230,8 @@ export function makeEventConfig({ mode = 'auto', weeks = [], share = 0, manual =
 // ev (opsional) = hasil makeEventConfig. Tanpa ev perilakunya sama seperti sebelumnya.
 // Dengan ev: produk yang punya data skenario memakai level minggu biasa (d_normal_minggu) dan
 // minggu event (d_event_minggu) dari pipeline, dengan bentuk mingguan model dipertahankan.
+// Lonjakan event ditambahkan sebagai unit tetap (d_event - d_normal), tidak dikalikan bentuk
+// mingguan model, supaya total 4 minggu sama dengan kebutuhan_4mgg_dengan_bazar di Simulasi.
 // Produk tanpa data skenario memakai uplift global pada minggu event.
 export function productForecastSeries(prod, horizon, ev = null) {
   const base = prod.fc;
@@ -243,6 +245,7 @@ export function productForecastSeries(prod, horizon, ev = null) {
   let fE = 1;
   let dN = 0;
   let dE = 0;
+  let extra = 0;
   let absolute = false;
   if (ev) {
     if (bz && (bz.dNormal > 0 || bz.dEvent > 0)) {
@@ -250,7 +253,8 @@ export function productForecastSeries(prod, horizon, ev = null) {
       dE = dN + Math.max(0, bz.dEvent - bz.dNormal) * ev.scale;
       if (level > 1e-9) {
         fN = dN / level;
-        fE = dE / level;
+        fE = fN;
+        extra = dE - dN;
       } else {
         absolute = true;
       }
@@ -266,7 +270,7 @@ export function productForecastSeries(prod, horizon, ev = null) {
     const isEvent = !!(ev && ev.flags[h - 1]);
     const raw = extrap ? level : base[h - 1].mean;
     let mean = raw;
-    if (ev) mean = absolute ? (isEvent ? dE : dN) : raw * (isEvent ? fE : fN);
+    if (ev) mean = absolute ? (isEvent ? dE : dN) : raw * (isEvent ? fE : fN) + (isEvent ? extra : 0);
     const sigmaBase = isEvent && bz ? Math.max(bz.sigmaEvent, prod.sigma) : prod.sigma;
     out.push({
       h,

@@ -276,6 +276,13 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
 
   const fmtVal = (v) => (isRp ? fmtRp(v) : `${fmtNum(v, 1)} unit`);
   const fmtAxis = (v) => (isRp ? fmtRpCompact(v) : fmtNum(v, 0));
+  // Batas atas sumbu Y dengan ruang ~12% agar titik/batang tertinggi tidak terpotong.
+  const niceMax = (max) => {
+    if (!(max > 0)) return 1;
+    const raw = max * 1.12;
+    const step = 10 ** Math.floor(Math.log10(raw));
+    return Math.ceil(raw / (step / 2)) * (step / 2);
+  };
   const tooltipStyle = { borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 13 };
 
   // ---------- Ringkasan dampak ----------
@@ -487,15 +494,15 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
           <h3 className="mb-3 font-semibold text-gray-900">{isRp ? 'Pendapatan' : 'Penjualan terpenuhi'} mingguan: Normal vs Simulasi</h3>
           <div className="h-72" role="img" aria-label="Grafik perbandingan skenario normal dan simulasi">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartSold} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={chartSold} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={4} barCategoryGap="22%">
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis dataKey="week" tickFormatter={fmtWeek} tick={{ fontSize: 11 }} minTickGap={24} />
-                <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 11 }} width={62} />
-                <Tooltip labelFormatter={fmtWeek} formatter={(v, n) => [fmtVal(v), n]} contentStyle={tooltipStyle} />
+                <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 11 }} width={62} domain={[0, (max) => niceMax(max)]} allowDecimals={false} />
+                <Tooltip labelFormatter={fmtWeek} formatter={(v, n) => [fmtVal(v), n]} contentStyle={tooltipStyle} cursor={{ fill: 'rgba(15,118,110,0.06)' }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="hilang" name={isRp ? "Pendapatan hilang (simulasi)" : "Tidak terlayani (simulasi)"} fill="#fda4af" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                <Line type="monotone" dataKey="normal" name="Normal" stroke="#64748b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="simulasi" name="Simulasi" stroke="#0f766e" strokeWidth={2.5} strokeDasharray="6 3" dot={{ r: 3 }} isAnimationActive={false} />
+                <Bar dataKey="simulasi" stackId="sim" name={isRp ? 'Simulasi: terpenuhi' : 'Simulasi: terlayani'} fill="#0f766e" maxBarSize={34} isAnimationActive={false} />
+                <Bar dataKey="hilang" stackId="sim" name={isRp ? 'Simulasi: pendapatan hilang' : 'Simulasi: tidak terlayani'} fill="#fda4af" radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false} />
+                <Bar dataKey="normal" name="Normal" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -506,12 +513,12 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartStock} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="week" tickFormatter={fmtWeek} tick={{ fontSize: 11 }} minTickGap={24} />
-                <YAxis tick={{ fontSize: 11 }} width={44} />
+                <XAxis dataKey="week" tickFormatter={fmtWeek} tick={{ fontSize: 11 }} minTickGap={24} padding={{ left: 12, right: 12 }} />
+                <YAxis tick={{ fontSize: 11 }} width={44} domain={[0, (max) => niceMax(max)]} allowDecimals={false} />
                 <Tooltip labelFormatter={fmtWeek} formatter={(v, n) => [`${fmtNum(v, 1)} unit`, n]} contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="normal" name="Normal" stroke="#64748b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="simulasi" name="Simulasi" stroke="#e11d48" strokeWidth={2.5} strokeDasharray="6 3" dot={{ r: 3 }} isAnimationActive={false} />
+                <Line type="linear" dataKey="normal" name="Normal" stroke="#64748b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                <Line type="linear" dataKey="simulasi" name="Simulasi" stroke="#e11d48" strokeWidth={2.5} strokeDasharray="6 3" dot={{ r: 3.5, fill: "#fff", strokeWidth: 2 }} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
