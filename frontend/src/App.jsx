@@ -3,6 +3,7 @@ import Dashboard from './components/Dashboard';
 import ModelPerformance from './components/ModelPerformance';
 import InventoryTable from './components/InventoryTable';
 import LaboratoriumPrediksi from './components/LaboratoriumPrediksi';
+import { AnimatedBackground, SplashScreen } from './components/fx';
 
 // Menu navbar. `id` dipakai sebagai activeTab.
 const NAV_ITEMS = [
@@ -47,13 +48,16 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
+    <div className="relative min-h-screen font-sans text-gray-900">
+      <SplashScreen />
+      <AnimatedBackground />
+
       {/* NAVBAR: tetap di atas saat halaman di-scroll */}
       <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
         <nav
           aria-label="Navigasi utama"
           style={NAV_FONT}
-          className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full border border-gray-200 bg-white/90 px-4 py-2.5 shadow-[0_8px_30px_rgba(15,23,42,0.08)] backdrop-blur-md sm:px-8"
+          className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full border border-gray-200 bg-white/70 px-4 py-2.5 shadow-[0_8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl backdrop-saturate-150 sm:px-8"
         >
           {/* Kiri: logo dan nama */}
           <button
@@ -88,8 +92,8 @@ function App() {
                   {item.label}
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600 transition-opacity ${
-                      active ? 'opacity-100' : 'opacity-0'
+                    className={`absolute bottom-0 left-1/2 h-0.5 -translate-x-1/2 rounded-full bg-gradient-to-r from-teal-500 to-blue-600 transition-all duration-300 ${
+                      active ? 'w-full opacity-100' : 'w-0 opacity-0'
                     }`}
                   />
                 </button>
@@ -113,7 +117,8 @@ function App() {
       </header>
 
       {/* pt-28: ruang agar konten tidak tertutup navbar yang fixed */}
-      <main className="mx-auto max-w-7xl px-4 pb-8 pt-28">
+      {/* key = activeTab: setiap pindah menu, konten masuk dengan animasi */}
+      <main key={activeTab} className="fs-page-enter relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-28">
         {activeTab === 'dashboard' && <Dashboard />}
         {activeTab === 'data' && <InventoryTable />}
         {activeTab === 'mlops' && <ModelPerformance />}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../api';
+import { PageLoader } from './fx';
 
 const ModelPerfomance = () => {
   const [models, setModels] = useState([]);
@@ -284,9 +285,7 @@ const ModelPerfomance = () => {
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-gray-500">
-        Memuat pemantauan model dan inventaris...
-      </div>
+      <PageLoader label="Memuat pemantauan model dan inventaris..." />
     );
   }
 
@@ -329,7 +328,8 @@ const ModelPerfomance = () => {
             onClick={() => window.location.reload()}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
           >
-            ↻ Muat Ulang Data
+            <i className="bi bi-arrow-clockwise mr-1.5" aria-hidden="true" />
+            Muat Ulang Data
           </button>
         </div>
 

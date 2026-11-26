@@ -1,1 +1,341 @@
 @import "tailwindcss";
+
+/* =========================================================
+   Efek visual FarmSight (splash, latar animasi, transisi,
+   loader, carousel). Dipakai oleh src/components/fx.jsx.
+   ========================================================= */
+
+body {
+  background: #f4f7f6;
+}
+
+/* ---------- Latar animasi ---------- */
+.fs-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #f0fdfa 0%, #f8fafc 45%, #f1f5f9 100%);
+}
+.fs-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.fs-blob-a {
+  width: 520px; height: 520px; top: -160px; left: -120px;
+  background: radial-gradient(circle, #5eead4 0%, rgba(94, 234, 212, 0) 70%);
+  animation: fsBlobA 26s ease-in-out infinite;
+}
+.fs-blob-b {
+  width: 460px; height: 460px; bottom: -160px; right: -120px;
+  background: radial-gradient(circle, #a5b4fc 0%, rgba(165, 180, 252, 0) 70%);
+  animation: fsBlobB 30s ease-in-out infinite;
+}
+.fs-blob-c {
+  width: 380px; height: 380px; top: 40%; left: 55%;
+  background: radial-gradient(circle, #fde68a 0%, rgba(253, 230, 138, 0) 70%);
+  opacity: 0.35;
+  animation: fsBlobC 34s ease-in-out infinite;
+}
+.fs-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 80%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 80%);
+}
+@keyframes fsBlobA {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40vw, 20vh) scale(1.15); }
+  66% { transform: translate(12vw, 55vh) scale(0.9); }
+}
+@keyframes fsBlobB {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  40% { transform: translate(-42vw, -30vh) scale(1.1); }
+  70% { transform: translate(-15vw, -60vh) scale(0.95); }
+}
+@keyframes fsBlobC {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-30vw, -25vh) scale(1.2); }
+}
+
+/* ---------- Splash screen ---------- */
+.fs-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #115e59 0%, #0b3b3a 55%, #062524 100%);
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+.fs-splash-leave { opacity: 0; visibility: hidden; }
+.fs-splash-glow {
+  position: absolute;
+  width: 420px; height: 420px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.35), transparent 70%);
+  animation: fsPulse 2.4s ease-in-out infinite;
+}
+.fs-splash-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px; height: 112px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.fs-splash-ring::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 4px solid rgba(255, 255, 255, 0.12);
+  border-top-color: #5eead4;
+  border-right-color: #a7f3d0;
+  animation: fsSpin 1s linear infinite;
+}
+.fs-splash-bar {
+  margin-top: 22px;
+  width: 220px; height: 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.fs-splash-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5eead4, #a7f3d0, #fde68a);
+  animation: fsBar 1.7s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+@keyframes fsBar { from { width: 0; } to { width: 100%; } }
+@keyframes fsSpin { to { transform: rotate(360deg); } }
+@keyframes fsPulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+.fs-float { animation: fsFloat 3s ease-in-out infinite; }
+@keyframes fsFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* ---------- Transisi halaman & kartu ---------- */
+.fs-page-enter { animation: fsUp 0.55s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes fsUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+/* Kartu/section di halaman muncul berurutan */
+.fs-stagger > * { animation: fsUp 0.6s cubic-bezier(.22, 1, .36, 1) both; }
+.fs-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.fs-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.fs-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.fs-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.fs-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.fs-stagger > *:nth-child(n+7) { animation-delay: 360ms; }
+
+/* Kilau berjalan pada hero */
+.fs-shine { position: relative; overflow: hidden; }
+.fs-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: fsShine 6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes fsShine {
+  0%, 60% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ---------- Loader ---------- */
+.fs-spinner {
+  width: 22px; height: 22px;
+  border-radius: 9999px;
+  border: 3px solid #ccfbf1;
+  border-top-color: #0f766e;
+  animation: fsSpin 0.8s linear infinite;
+}
+.fs-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #e2e8f0 80%);
+  background-size: 200% 100%;
+  animation: fsSkeleton 1.4s ease-in-out infinite;
+}
+@keyframes fsSkeleton {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ---------- Carousel ---------- */
+.fs-carousel-arrow {
+  position: absolute;
+  top: calc(50% - 18px);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 38px; height: 38px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  font-size: 24px;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.fs-carousel:hover .fs-carousel-arrow,
+.fs-carousel-arrow:focus-visible { opacity: 1; }
+.fs-carousel-arrow:hover { transform: translateY(-50%) scale(1.08); }
+.fs-dot {
+  position: relative;
+  width: 8px; height: 8px;
+  border-radius: 9999px;
+  background: #cbd5e1;
+  overflow: hidden;
+  transition: width 0.35s ease, background 0.35s ease;
+}
+.fs-dot-active { width: 34px; background: #99f6e4; }
+.fs-dot-fill {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: #0f766e;
+  animation-name: fsDotFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes fsDotFill { to { width: 100%; } }
+
+/* ---------- Hormati preferensi kurangi gerak ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fs-blob, .fs-splash-glow, .fs-splash-ring::before, .fs-float,
+  .fs-page-enter, .fs-stagger > *, .fs-shine::after, .fs-skeleton, .fs-spinner {
+    animation: none !important;
+  }
+  .fs-splash-bar span { animation: none; width: 100%; }
+}
+
+/* ---------- Mini-game tanam tanaman (splash) ---------- */
+.fs-garden {
+  position: relative;
+  width: 240px; height: 240px;
+  border-radius: 32px;
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.28) 0%, rgba(255, 255, 255, 0.08) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.06), 0 20px 50px -20px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.fs-garden:active:not(:disabled) { transform: scale(0.97); }
+.fs-garden:disabled { cursor: default; }
+.fs-garden:focus-visible { outline: 3px solid #5eead4; outline-offset: 4px; }
+.fs-sun {
+  position: absolute; top: 14px; right: 18px; font-size: 30px;
+  animation: fsSpin 18s linear infinite;
+}
+.fs-pot {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+  width: 120px; height: 62px;
+  background: linear-gradient(180deg, #c2410c, #9a3412);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+  border-radius: 6px;
+}
+.fs-soil {
+  position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%);
+  width: 128px; height: 22px; border-radius: 9999px;
+  background: radial-gradient(ellipse at 50% 30%, #78350f, #451a03);
+  z-index: 1;
+}
+.fs-plant {
+  position: absolute; left: 50%; bottom: 80px;
+  font-size: 64px; line-height: 1;
+  transform-origin: 50% 100%;
+  animation: fsGrow 0.6s cubic-bezier(.34, 1.56, .64, 1) both, fsSway 3s ease-in-out 0.6s infinite;
+  z-index: 0;
+}
+.fs-plant-final { font-size: 84px; filter: drop-shadow(0 0 18px rgba(253, 230, 138, 0.7)); }
+@keyframes fsGrow {
+  from { transform: translateX(-50%) scale(0.2); opacity: 0; }
+  to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+@keyframes fsSway {
+  0%, 100% { transform: translateX(-50%) rotate(-3deg); }
+  50% { transform: translateX(-50%) rotate(3deg); }
+}
+.fs-drop {
+  position: absolute; top: 20px; font-size: 22px;
+  transform: translateX(-50%);
+  animation: fsDrop 0.7s ease-in forwards;
+  z-index: 2;
+}
+@keyframes fsDrop {
+  from { transform: translate(-50%, 0); opacity: 1; }
+  to { transform: translate(-50%, 120px); opacity: 0; }
+}
+.fs-sparkle {
+  position: absolute; left: 50%; top: 40px; font-size: 34px;
+  animation: fsSparkle 0.9s ease-out forwards;
+  z-index: 2;
+}
+@keyframes fsSparkle {
+  0% { transform: translateX(-50%) scale(0.3); opacity: 0; }
+  40% { transform: translateX(-50%) scale(1.3); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-20px) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-sun, .fs-plant, .fs-drop, .fs-sparkle { animation: none !important; }
+  .fs-plant { transform: translateX(-50%); }
+}
+
+/* ---------- Marquee strip ---------- */
+.fs-marquee {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #0f766e, #059669 50%, #0f766e);
+  color: #ecfdf5;
+  box-shadow: 0 10px 30px -15px rgba(15, 118, 110, 0.7);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.fs-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fsMarquee linear infinite;
+}
+.fs-marquee:hover .fs-marquee-track { animation-play-state: paused; }
+.fs-marquee-row { display: flex; flex-shrink: 0; margin: 0; padding: 0; list-style: none; }
+.fs-marquee-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fs-marquee-item > .bi:first-child { color: #a7f3d0; font-size: 16px; }
+.fs-marquee-sep { color: #6ee7b7; font-size: 22px; margin-left: 6px; }
+@keyframes fsMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .fs-marquee-track { animation: none; }
+}
+
+/* Warna Bootstrap Icons pada mini-game */
+.fs-sun { color: #fde047; filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.6)); }
+.fs-drop { color: #7dd3fc; }
+.fs-sparkle { color: #fef08a; }
+.fs-plant { display: block; }
+.fs-garden .bi::before { display: block; }

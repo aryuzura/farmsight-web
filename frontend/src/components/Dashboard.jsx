@@ -14,6 +14,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { fetchApi } from '../api';
+import { Carousel, Marquee, PageLoader } from './fx';
 import {
   bazaarUplift,
   buildForecast,
@@ -25,6 +26,14 @@ import {
 
 // Pilihan horizon forecast pendapatan (minggu).
 const HORIZON_OPTIONS = [4, 8, 13, 26];
+
+// Warna ikon (Bootstrap Icons) pada kartu insight, sesuai jenis insight.
+const INSIGHT_ICON_COLOR = {
+  danger: 'text-red-600',
+  warning: 'text-amber-600',
+  success: 'text-green-600',
+  info: 'text-blue-600',
+};
 
 
 const BusinessHealthGauge = ({ score }) => {
@@ -808,7 +817,7 @@ const Dashboard = () => {
 
       result.push({
         type: 'danger',
-        icon: '🚨',
+        icon: 'bi-exclamation-octagon-fill',
         title: `${dashboardData.riskProducts.length} produk perlu perhatian stok`,
         description:
           'Catatan stok siklus terakhir menunjukkan jumlah pada atau di bawah ROP. ' +
@@ -825,7 +834,7 @@ const Dashboard = () => {
     ) {
       result.push({
         type: 'warning',
-        icon: '📦',
+        icon: 'bi-box-seam',
         title: 'Risiko stok belum dapat dinilai sepenuhnya',
         description:
           'Perbandingan stok dan ROP memerlukan kode produk yang cocok serta nilai ROP yang tersedia.',
@@ -835,7 +844,7 @@ const Dashboard = () => {
     } else {
       result.push({
         type: 'success',
-        icon: '✓',
+        icon: 'bi-check-circle-fill',
         title: 'Perbandingan catatan stok selesai',
         description:
           `${dashboardData.matchedInventoryCount} produk memiliki catatan stok yang cocok dengan data forecasting. ` +
@@ -847,7 +856,7 @@ const Dashboard = () => {
 
     result.push({
       type: dashboardData.siklusTidakCocok > 0 ? 'warning' : 'info',
-      icon: '🔎',
+      icon: 'bi-search',
       title: 'Pemeriksaan konsistensi siklus',
       description:
         `${dashboardData.siklusTidakCocok} catatan memiliki flag siklus tidak cocok dan ` +
@@ -865,7 +874,7 @@ const Dashboard = () => {
 
       result.push({
         type: unmodeled > 0 ? 'warning' : 'info',
-        icon: '🧠',
+        icon: 'bi-cpu',
         title: 'Cakupan model pada produk aktif',
         description:
           `${dashboardData.activeModeledCount} dari ${dashboardData.activeCount} produk aktif memiliki model peramalan.` +
@@ -921,7 +930,7 @@ const Dashboard = () => {
 
         result.push({
           type: naik ? 'success' : 'warning',
-          icon: '📈',
+          icon: 'bi-graph-up-arrow',
           title: `Pendapatan 90 hari terakhir ${naik ? 'naik' : 'turun'} ${formatNumber(Math.abs(change), 1)}%`,
           description:
             `Sampai ${lastDate}, pendapatan 90 hari terakhir Rp ${formatNumber(recent, 0)} ` +
@@ -933,7 +942,7 @@ const Dashboard = () => {
       } else {
         result.push({
           type: 'info',
-          icon: '📈',
+          icon: 'bi-graph-up-arrow',
           title: 'Tren penjualan belum dapat dibandingkan',
           description:
             `Data transaksi tersedia sampai ${lastDate}, tetapi belum ada pembanding 90 hari sebelumnya.`,
@@ -944,7 +953,7 @@ const Dashboard = () => {
     } else {
       result.push({
         type: 'info',
-        icon: '📈',
+        icon: 'bi-graph-up-arrow',
         title: 'Tren penjualan belum dapat dinilai',
         description:
           'Data transaksi berdasarkan tanggal belum berhasil dimuat dari backend.',
@@ -960,7 +969,7 @@ const Dashboard = () => {
 
       result.push({
         type: 'info',
-        icon: '🔮',
+        icon: 'bi-stars',
         title: `Prediksi permintaan tersedia untuk ${forecastView.rows.length} minggu ke depan`,
         description:
           `Total prediksi ${formatNumber(totalDemand, 1)} unit dari ${productCount} produk yang memiliki model.` +
@@ -973,7 +982,7 @@ const Dashboard = () => {
     } else {
       result.push({
         type: 'info',
-        icon: '🔮',
+        icon: 'bi-stars',
         title: 'Prediksi permintaan belum tersedia',
         description:
           'Data prediksi mingguan belum berhasil dimuat dari backend.',
@@ -990,7 +999,7 @@ const Dashboard = () => {
     if (totalPendapatan !== null) {
       result.push({
         type: 'info',
-        icon: '💰',
+        icon: 'bi-cash-coin',
         title: `Pendapatan historis Rp ${formatNumber(totalPendapatan, 0)}`,
         description:
           `Berasal dari ${formatNumber(dashboardKpi?.total_transaksi ?? 0, 0)} transaksi. ` +
@@ -1003,7 +1012,7 @@ const Dashboard = () => {
     } else {
       result.push({
         type: 'info',
-        icon: '💰',
+        icon: 'bi-cash-coin',
         title: 'Pendapatan belum dapat dihitung',
         description:
           'Data KPI pendapatan belum berhasil dimuat dari backend.',
@@ -1102,20 +1111,13 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
-          <p className="font-medium text-gray-700">
-            Memuat data Dashboard...
-          </p>
-        </div>
-      </div>
+      <PageLoader label="Memuat data Dashboard..." />
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6">
+      <div className="min-h-screen p-6">
         <div className="rounded-2xl border border-red-200 bg-white p-6">
           <h2 className="text-xl font-bold text-red-700">
             Gagal memuat Dashboard
@@ -1137,30 +1139,83 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 text-gray-800 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-7">
+    <div className="min-h-screen p-4 text-gray-800 sm:p-6 lg:p-8">
+      <div className="fs-stagger mx-auto max-w-7xl space-y-7">
         {/* HEADER */}
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <header className="fs-shine flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-600 p-6 text-white shadow-[0_20px_50px_-20px_rgba(15,118,110,0.6)] sm:flex-row sm:items-center sm:p-8">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">
+            <p className="text-sm font-semibold uppercase tracking-wider text-teal-100">
               Business Intelligence
             </p>
-            <h1 className="mt-1 text-3xl font-bold text-gray-900">
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
               Dashboard FarmSight
             </h1>
-            <p className="mt-2 text-gray-500">
+            <p className="mt-2 text-teal-50/90">
               Ringkasan kondisi bisnis dan persediaan Toko Farm Berkah.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="self-start rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 sm:self-auto"
-          >
-            ↻ Muat Ulang Data
-          </button>
+          <div className="flex items-center gap-4">
+            <i className="bi bi-flower3 fs-float hidden text-6xl text-emerald-200 drop-shadow-lg sm:block" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="self-start rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25 sm:self-auto"
+            >
+              <i className="bi bi-arrow-clockwise mr-1.5" aria-hidden="true" />
+              Muat Ulang Data
+            </button>
+          </div>
         </header>
+
+        {/* MARQUEE: ringkasan data berjalan */}
+        <Marquee
+          label="Ringkasan data FarmSight"
+          items={[
+            { icon: 'bi-box-seam', text: `${forecastData.length} produk forecasting` },
+            { icon: 'bi-clipboard-data', text: `${inventoryData.length} catatan inventaris` },
+            ...insights.map((it) => ({ icon: it.icon, text: it.title })),
+            { icon: 'bi-shop', text: 'Toko Farm Berkah' },
+          ]}
+        />
+
+        {/* SOROTAN: insight bergeser otomatis */}
+        {insights.length > 0 && (
+          <section aria-label="Sorotan insight">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Sorotan hari ini</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Insight otomatis dari data, bergeser sendiri. Arahkan kursor untuk berhenti atau geser untuk pindah.
+                </p>
+              </div>
+            </div>
+            <Carousel label="Sorotan insight" interval={5500}>
+              {insights.map((insight, index) => (
+                <div
+                  key={`${insight.title}-${index}`}
+                  className={`min-h-[190px] rounded-3xl border p-6 sm:p-8 ${getInsightClass(insight.type)}`}
+                >
+                  <div className="flex items-start gap-4 sm:px-8">
+                    <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/80 text-2xl shadow-sm ${INSIGHT_ICON_COLOR[insight.type] || INSIGHT_ICON_COLOR.info}`}>
+                      <i className={`bi ${insight.icon}`} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        Insight {index + 1} dari {insights.length}
+                      </p>
+                      <h3 className="mt-1 text-lg font-bold text-gray-900 sm:text-xl">{insight.title}</h3>
+                      <p className="mt-2 text-sm leading-6 text-gray-700">{insight.description}</p>
+                      <p className="mt-3 inline-flex rounded-full bg-white/70 px-3 py-1 text-sm font-semibold text-gray-800">
+                        Rekomendasi: {insight.action}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </Carousel>
+          </section>
+        )}
 
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
           Data berhasil dihubungkan: {forecastData.length} produk forecasting
@@ -1790,40 +1845,6 @@ const Dashboard = () => {
         </p>
         </section>
 
-
-        {/* INSIGHTS */}
-        <section>
-          <h2 className="text-xl font-bold text-gray-900">
-            Insight dan Rekomendasi Bisnis
-          </h2>
-          <p className="mb-4 mt-1 text-sm text-gray-500">
-            Temuan otomatis berdasarkan data yang sudah terhubung.
-          </p>
-
-          <div className="space-y-3">
-            {insights.map((insight, index) => (
-              <div
-                key={`${insight.title}-${index}`}
-                className={`rounded-2xl border p-5 ${getInsightClass(insight.type)}`}
-              >
-                <div className="flex items-start gap-3">
-                  <span className="text-xl">{insight.icon}</span>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">
-                      {insight.title}
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-gray-700">
-                      {insight.description}
-                    </p>
-                    <p className="mt-3 text-sm font-semibold text-gray-800">
-                      Rekomendasi: {insight.action}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
 
         {/* INVENTORY CHART */}
         <section className={cardClass}>

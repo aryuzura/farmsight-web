@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../api';
+import { PageLoader } from './fx';
 
 const InventoryTable = () => {
   const [inventory, setInventory] = useState([]);
@@ -98,9 +99,7 @@ const InventoryTable = () => {
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-gray-500">
-        Memuat data inventaris...
-      </div>
+      <PageLoader label="Memuat data inventaris..." />
     );
   }
 

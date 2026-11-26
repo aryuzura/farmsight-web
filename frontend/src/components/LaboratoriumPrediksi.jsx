@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchApi } from '../api';
+import { PageLoader } from './fx';
 import HistorisPanel from './lab/HistorisPanel';
 import PrediksiPanel from './lab/PrediksiPanel';
 import SimulasiPanel from './lab/SimulasiPanel';
@@ -65,7 +66,7 @@ const LaboratoriumPrediksi = () => {
   const scopeLabel = scope === 'semua' ? `Semua produk terprediksi (${modeled.length})` : selected[0]?.nama ?? scope;
 
   if (loading) {
-    return <div className="p-6 text-center text-gray-500">Memuat Laboratorium Prediksi...</div>;
+    return <PageLoader label="Memuat Laboratorium Prediksi..." />;
   }
 
   if (error) {
