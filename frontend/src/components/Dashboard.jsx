@@ -24,10 +24,8 @@ import {
   prepareProducts,
 } from './lab/labEngine';
 
-// Pilihan horizon forecast pendapatan (minggu).
 const HORIZON_OPTIONS = [4, 8, 13, 26];
 
-// Warna ikon (Bootstrap Icons) pada kartu insight, sesuai jenis insight.
 const INSIGHT_ICON_COLOR = {
   danger: 'text-red-600',
   warning: 'text-amber-600',
@@ -43,7 +41,6 @@ const BusinessHealthGauge = ({ score }) => {
     score >= 0 &&
     score <= 100;
 
-  // Setengah lingkaran dari kiri ke kanan.
   const cx = 120;
   const cy = 110;
   const radius = 78;
@@ -65,7 +62,6 @@ const BusinessHealthGauge = ({ score }) => {
     return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
   };
 
-  // Jarum bergerak dari 180° (0) sampai 0° (100).
   const needleAngle = validScore ? 180 - (score / 100) * 180 : 90;
   const needleLength = 58;
 
@@ -224,17 +220,14 @@ const Dashboard = () => {
   const [searchRingkasanProduk, setSearchRingkasanProduk] = useState('');
   const [searchProdukPerhatian, setSearchProdukPerhatian] = useState('');
 
-  // State untuk data dashboard tambahan
   const [dashboardKpi, setDashboardKpi] = useState(null);
   const [trendData, setTrendData] = useState([]);
   const [dashboardProducts, setDashboardProducts] = useState([]);
   const [operationalScore, setOperationalScore] = useState(null);
   const [dashboardDataError, setDashboardDataError] = useState('');
 
-  // Data Laboratorium Prediksi. Forecast pendapatan memakai mesin hitung yang sama.
   const [labData, setLabData] = useState(null);
 
-  // Horizon forecast pendapatan (minggu). Nilai awal sama dengan Laboratorium Prediksi.
   const [forecastHorizon, setForecastHorizon] = useState(8);
 
   useEffect(() => {
@@ -261,7 +254,6 @@ const Dashboard = () => {
           setForecastData(forecastResponse);
           setInventoryData(inventoryResponse);
 
-          // Debug: periksa struktur data API
           console.log('Jumlah data forecast:', forecastResponse.length);
           console.log(
             'Detail Forecast:',
@@ -300,7 +292,6 @@ const Dashboard = () => {
     };
   }, []);
 
-  // Memuat file dashboard tambahan tanpa mengganggu API lama.
   useEffect(() => {
     let cancelled = false;
 
@@ -380,7 +371,6 @@ const Dashboard = () => {
       .trim()
       .toUpperCase();
 
-  // Mengurutkan catatan berdasarkan akhir siklus terlebih dahulu.
   const getDateValue = (item) => {
     const candidates = [
       item?.tanggal_siklus_berakhir,
@@ -417,11 +407,6 @@ const Dashboard = () => {
       keandalan: item.keandalan ?? null,
     }));
 
-    /*
-     * Data inventaris berupa catatan siklus.
-     * Catatan terakhir dipakai sebagai referensi historis,
-     * bukan sebagai jaminan stok fisik saat ini.
-     */
     const latestInventoryByProduct = new Map();
 
     inventoryData.forEach((item) => {
@@ -434,7 +419,6 @@ const Dashboard = () => {
       const timestamp = getDateValue(item);
       const existing = latestInventoryByProduct.get(code);
 
-      // >= : pada tanggal yang sama, baris yang datang belakangan (urut no_asal) dianggap terbaru.
       if (!existing || timestamp >= existing.timestamp) {
         latestInventoryByProduct.set(code, {
           kode_produk: code,
@@ -516,8 +500,6 @@ const Dashboard = () => {
       0
     );
 
-    // Buku stok per transaksi: jumlah stok_akhir semua baris tidak bermakna,
-    // jadi dipakai stok akhir terbaru tiap produk.
     const totalSisaStokSiklus = Array.from(
       latestInventoryByProduct.values()
     ).reduce((total, item) => total + (item.sisa_stok ?? 0), 0);
@@ -542,7 +524,6 @@ const Dashboard = () => {
         item.stok_tercatat <= item.ROP
     );
 
-    // Produk aktif = bukan 'tidak_aktif_terbaru'.
     const activeProducts = mergedProducts.filter(
       (item) => item.status_produk !== 'tidak_aktif_terbaru'
     );
@@ -560,7 +541,6 @@ const Dashboard = () => {
         !item.model_terbaik && item.tier_model === 'heuristik'
     ).length;
 
-    // Produk dengan catatan stok dan ROP yang dapat dibandingkan.
     const ropComparable = mergedProducts.filter(
       (item) => item.stok_tercatat !== null && item.ROP !== null
     );
@@ -614,12 +594,6 @@ const Dashboard = () => {
     };
   }, [forecastData, inventoryData]);
 
-  /*
-   * Forecast pendapatan memakai mesin hitung Laboratorium Prediksi (labEngine)
-   * dengan pengaturan awal yang sama: semua produk terprediksi, jadwal bazar
-   * otomatis sesuai frekuensi historis, skala lonjakan 100%, keyakinan 90%.
-   * Dengan begitu angkanya sama dengan halaman Laboratorium Prediksi.
-   */
   const labForecast = useMemo(() => {
     if (
       !labData ||
@@ -735,13 +709,6 @@ const Dashboard = () => {
     };
   }, [labForecast, forecastHorizon]);
 
-  /*
-   * Skor kesehatan bisnis.
-   * 1) Jika backend mengirim skor_kesehatan_bisnis, nilai itu dipakai.
-   * 2) Jika belum, dihitung skor gabungan SEMENTARA dari indikator
-   *    yang benar-benar ada di data, dengan bobot yang ditampilkan
-   *    terbuka pada kartu agar mudah diperiksa dan diubah.
-   */
   const healthInfo = useMemo(() => {
     const backendScore = normalizeNumber(
       dashboardKpi?.skor_kesehatan_bisnis
@@ -894,7 +861,6 @@ const Dashboard = () => {
       });
     }
 
-    // --- Tren penjualan: 90 hari terakhir vs 90 hari sebelumnya ---
     const trendPoints = (Array.isArray(trendData) ? trendData : [])
       .map((item) => ({
         time: new Date(item.tanggal).getTime(),
@@ -962,7 +928,6 @@ const Dashboard = () => {
       });
     }
 
-    // --- Prediksi permintaan ---
     if (forecastView.rows.length > 0) {
       const totalDemand = forecastView.totalDemand;
       const productCount = forecastView.productCount;
@@ -991,7 +956,6 @@ const Dashboard = () => {
       });
     }
 
-    // --- Pendapatan ---
     const totalPendapatan = normalizeNumber(dashboardKpi?.total_pendapatan);
     const totalForecast =
       forecastView.rows.length > 0 ? forecastView.totalRevenue : null;
@@ -1044,12 +1008,9 @@ const Dashboard = () => {
       (normalizeNumber(a.pendapatan) ?? 0)
   );
 
-  
-  // Filter pencarian pada tabel Ringkasan Penjualan Produk.
   const filteredSortedProducts = sortedProducts.filter((item) => {
     const keyword = searchRingkasanProduk.trim().toLowerCase();
 
-    // Jika kolom pencarian kosong, tampilkan seluruh produk.
     if (!keyword) return true;
 
     const nama = String(
@@ -1063,7 +1024,6 @@ const Dashboard = () => {
     return nama.includes(keyword) || kode.includes(keyword);
   });
 
-  // Filter pencarian pada tabel Produk yang Perlu Diperhatikan.
   const filteredAttentionProducts = dashboardData.products
     .filter(
       (item) =>
@@ -1075,7 +1035,6 @@ const Dashboard = () => {
     .filter((item) => {
       const keyword = searchProdukPerhatian.trim().toLowerCase();
 
-      // Jika kolom pencarian kosong, tampilkan seluruh produk.
       if (!keyword) return true;
 
       const nama = String(item.nama_produk ?? '').toLowerCase();

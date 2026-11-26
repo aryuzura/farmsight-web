@@ -18,7 +18,6 @@ const TARGETS = [
   { id: 'pendapatan', label: 'Pendapatan (Rp)' },
 ];
 
-// Semua tabel memakai tinggi baris yang sama; lebih dari TABLE_MAX_ROWS baris bisa di-scroll.
 const TABLE_ROW_H = 56;
 const TABLE_HEAD_H = 40;
 const TABLE_MAX_ROWS = 7;
@@ -35,8 +34,6 @@ const EVENT_MODES = [
 
 const reliabilityTone = (k) => (k === 'tinggi' || k === 'baik' ? 'green' : k === 'cukup' ? 'amber' : k === 'rendah' ? 'red' : 'gray');
 
-// Header card yang seragam: judul + kalimat penjelasan di kiri, aksi (opsional) di kanan.
-// Di layar kecil aksi turun ke bawah supaya teks tidak terjepit.
 function CardHeader({ title, desc, action, divider = false }) {
   return (
     <div className={`flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between ${divider ? 'mb-4 border-b border-gray-100 pb-4' : 'mb-3'}`}>
@@ -49,7 +46,6 @@ function CardHeader({ title, desc, action, divider = false }) {
   );
 }
 
-// Kotak penjelasan ringan di dalam card.
 function InfoBox({ children }) {
   return <div className="rounded-lg bg-gray-50 px-3.5 py-3 text-sm leading-relaxed text-gray-600">{children}</div>;
 }
@@ -97,7 +93,6 @@ export function PredictionTooltip({ active, payload, label, isRp }) {
 export default function PrediksiPanel({ products, riwayat, scope, setScope, horizon, setHorizon, conf, setConf, target, setTarget, selected }) {
   const isRp = target === 'pendapatan';
 
-  // Jadwal bazar/mini bazar (digabung). Tanpa ini prediksi hanya berupa level rata-rata yang datar.
   const [eventMode, setEventMode] = useState('auto');
   const [manualWeeks, setManualWeeks] = useState([]);
   const [scalePct, setScalePct] = useState(100);
@@ -115,7 +110,6 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
 
   const fc = useMemo(() => buildForecast(selected, horizon, conf, target, ev), [selected, horizon, conf, target, ev]);
 
-  // Aktual 12 minggu terakhir untuk konteks grafik.
   const actual = useMemo(() => {
     const codes = new Set(selected.map((p) => p.kode));
     const byWeek = new Map();
@@ -131,7 +125,7 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
     const last = actual[actual.length - 1];
     const hist = actual.map((a, i) => ({
       ...a,
-      // Sambungkan garis prediksi dari titik aktual terakhir.
+
       ...(i === actual.length - 1 ? { mean: a.actual, lower: a.actual, upper: a.actual, band: 0 } : {}),
     }));
     const fut = fc.weeks.map((w) => ({

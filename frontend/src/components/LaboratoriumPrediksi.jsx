@@ -19,7 +19,6 @@ const LaboratoriumPrediksi = () => {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Pengaturan prediksi dipakai bersama oleh bagian Prediksi dan Simulasi.
   const [scope, setScope] = useState('semua');
   const [horizon, setHorizon] = useState(8);
   const [conf, setConf] = useState(90);

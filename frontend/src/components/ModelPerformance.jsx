@@ -143,7 +143,6 @@ const ModelPerfomance = () => {
     return 0;
   };
 
-  // Ringkasan model dan inventaris.
   const summary = useMemo(() => {
     const latestInventoryByProduct = new Map();
 
@@ -157,7 +156,6 @@ const ModelPerfomance = () => {
       const timestamp = getDateValue(item);
       const existing = latestInventoryByProduct.get(code);
 
-      // >= : pada tanggal yang sama, baris yang datang belakangan (urut no_asal) dianggap terbaru.
       if (!existing || timestamp >= existing.timestamp) {
         latestInventoryByProduct.set(code, {
           kode_produk: code,
@@ -215,7 +213,6 @@ const ModelPerfomance = () => {
         ? (totalDemandAktual / totalBarangMasuk) * 100
         : null;
 
-    // Selisih barang masuk vs demand aktual per produk, dihitung dari data API.
     const selisihMap = new Map();
     inventory.forEach((item) => {
       const code = getCode(item);

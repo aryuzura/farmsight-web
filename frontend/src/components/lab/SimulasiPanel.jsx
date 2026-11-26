@@ -27,7 +27,6 @@ const PRESETS = [
 
 const sigPct = (v) => `${v > 0 ? '+' : ''}${v}%`;
 
-// Semua tabel memakai tinggi baris yang sama; lebih dari TABLE_MAX_ROWS baris bisa di-scroll.
 const TABLE_ROW_H = 56;
 const TABLE_HEAD_H = 40;
 const TABLE_MAX_ROWS = 7;
@@ -48,7 +47,6 @@ function GroupTitle({ title, caption, tone }) {
 const buktiTone = (b) => (b === 'cukup' || b === 'kuat' ? 'green' : b === 'lemah' ? 'amber' : 'gray');
 const versiLabel = (v) => (v === 'event' ? 'Sadar event' : v === 'buta' ? 'Buta event' : v === 'sarimax' ? 'SARIMAX' : v ?? '-');
 
-// Input persen perubahan harga per produk. Kosong = ikut slider global.
 function PriceCell({ value, placeholder, onCommit }) {
   const [txt, setTxt] = useState(value === undefined ? '' : String(value));
   useEffect(() => {
@@ -76,7 +74,6 @@ function PriceCell({ value, placeholder, onCommit }) {
   );
 }
 
-// Harga jual per produk: sebelum vs sesudah perubahan, beserta dampaknya ke volume dan pendapatan.
 function PriceTable({ nm, sc, params, setParams }) {
   const rows = sc.perProduct.map((p, i) => {
     const n = nm.perProduct[i];
@@ -178,7 +175,6 @@ function PriceTable({ nm, sc, params, setParams }) {
   );
 }
 
-// Dasar data skenario bazar: rasio lonjakan, kebutuhan 4 minggu, SS/ROP event, dan validasi uji.
 function BazaarDataCard({ summary }) {
   const { rows } = summary;
   return (
@@ -265,7 +261,6 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
       ...preset.params,
     }));
 
-  // ---------- Data grafik ----------
   const chartSold = nm.weeks.map((w, i) => ({
     week: w.week,
     normal: isRp ? w.revenue : w.sold,
@@ -276,7 +271,6 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
 
   const fmtVal = (v) => (isRp ? fmtRp(v) : `${fmtNum(v, 1)} unit`);
   const fmtAxis = (v) => (isRp ? fmtRpCompact(v) : fmtNum(v, 0));
-  // Batas atas sumbu Y dengan ruang ~12% agar titik/batang tertinggi tidak terpotong.
   const niceMax = (max) => {
     if (!(max > 0)) return 1;
     const raw = max * 1.12;
@@ -285,7 +279,6 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
   };
   const tooltipStyle = { borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 13 };
 
-  // ---------- Ringkasan dampak ----------
   const dRev = sc.revenue - nm.revenue;
   const dRevPct = nm.revenue > 0 ? dRev / nm.revenue : 0;
   const dFill = sc.fillRate - nm.fillRate;
@@ -344,7 +337,6 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
     }
   }
 
-  // ---------- Tabel perbandingan ----------
   const rows = [
     { label: 'Permintaan (unit)', n: nm.demand, s: sc.demand, f: (v) => fmtNum(v, 1), better: 'neutral' },
     { label: 'Penjualan terpenuhi (unit)', n: nm.sold, s: sc.sold, f: (v) => fmtNum(v, 1), better: 'up' },

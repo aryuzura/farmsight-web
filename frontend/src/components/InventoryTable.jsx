@@ -45,7 +45,6 @@ const InventoryTable = () => {
     };
   }, []);
 
-  // Format tanggal YYYY-MM-DD tanpa menggeser hari.
   const formatDate = (value) => {
     if (!value) return '-';
 
@@ -63,7 +62,6 @@ const InventoryTable = () => {
       : date.toLocaleDateString('id-ID');
   };
 
-  // Format angka menggunakan format Indonesia.
   const formatNumber = (value) => {
     if (value === null || value === undefined || value === '') {
       return '-';
@@ -76,7 +74,6 @@ const InventoryTable = () => {
       : String(value);
   };
 
-  // Pencarian berdasarkan kode, nama, tanggal (format tampilan), dan stok akhir.
   const filteredInventory = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
 
