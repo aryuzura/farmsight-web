@@ -155,7 +155,7 @@ export function Badge({ tone = 'gray', children }) {
     gray: 'bg-gray-100 text-gray-700',
     green: 'bg-emerald-100 text-emerald-800',
     amber: 'bg-amber-100 text-amber-800',
-    red: 'bg-rose-100 text-rose-800',
+    red: 'bg-rose-100 tecdxt-rose-800',
     teal: 'bg-teal-100 text-teal-800',
   };
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>;
