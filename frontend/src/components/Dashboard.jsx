@@ -1110,8 +1110,7 @@ const Dashboard = () => {
               Dashboard FarmSight
             </h1>
             <p className="mt-2 text-teal-50/90">
-              Ringkasan kondisi bisnis dan persediaan Toko Farm Berkah.
-            </p>
+              Catatan Produktivitas Toko Farm Berkah</p>
           </div>
 
           <div className="flex items-center gap-4">
