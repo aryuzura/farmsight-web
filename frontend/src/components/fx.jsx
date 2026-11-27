@@ -1,9 +1,19 @@
 import { Children, useCallback, useEffect, useRef, useState } from 'react';
 
+// Efek visual bersama: splash screen, latar animasi, loader halaman, dan carousel auto-swipe.
+// Semua animasi memakai CSS di index.css dan otomatis berhenti bila pengguna memilih
+// "reduce motion" di sistem operasinya.
+
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+// ---------- Splash screen: mini-game "tanam tanaman" ----------
+// Hanya hiburan selama aplikasi dimuat, tidak pernah menghalangi:
+// - Ketuk area pot untuk menanam lalu menyiram sampai tanaman siap panen.
+// - Klik di luar kartu game, tombol "Lewati", atau tombol Esc langsung menutup splash.
+// - Tanpa interaksi selama IDLE_MS, splash menutup sendiri.
+// - Hanya muncul sekali per tab (sessionStorage); muat ulang di tab yang sama tidak mengulang game.
 const PLANT_STAGES = [
   { icon: '', color: '', size: 0, label: 'Tanah siap', hint: 'Ketuk tanah untuk menanam benih' },
   { icon: 'bi-egg-fill', color: '#a16207', size: 26, label: 'Benih ditanam', hint: 'Ketuk untuk menyiram' },
@@ -12,10 +22,20 @@ const PLANT_STAGES = [
   { icon: 'bi-flower3', color: '#f9a8d4', size: 70, label: 'Mulai berbunga', hint: 'Siram sekali lagi untuk panen' },
   { icon: 'bi-flower1', color: '#fde047', size: 86, label: 'Siap panen!', hint: 'Panen berhasil! Membuka FarmSight…' },
 ]
-const WATER_PER_STAGE = 2;
+const WATER_PER_STAGE = 2; // jumlah siraman untuk naik satu tahap
 const IDLE_MS = 7000;
+const SPLASH_KEY = 'farmsight-splash-seen';
+
+const splashSeen = () => {
+  try {
+    return sessionStorage.getItem(SPLASH_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function SplashScreen() {
-  const [phase, setPhase] = useState('show'); 
+  const [phase, setPhase] = useState(() => (splashSeen() ? 'done' : 'show')); // show -> leave -> done
   const [stage, setStage] = useState(0);
   const [water, setWater] = useState(0);
   const [played, setPlayed] = useState(false);
@@ -26,26 +46,35 @@ export function SplashScreen() {
 
   const close = useCallback(() => {
     setPhase((p) => (p === 'show' ? 'leave' : p));
+    try {
+      sessionStorage.setItem(SPLASH_KEY, '1');
+    } catch {
+      /* sessionStorage tidak tersedia: abaikan */
+    }
   }, []);
 
+  // Setelah animasi keluar selesai, lepas dari DOM.
   useEffect(() => {
     if (phase !== 'leave') return undefined;
     const t = setTimeout(() => setPhase('done'), 600);
     return () => clearTimeout(t);
   }, [phase]);
 
+  // Tanpa interaksi: tutup otomatis. Sudah bermain: biarkan sampai panen atau dilewati.
   useEffect(() => {
     if (phase !== 'show' || played) return undefined;
     const t = setTimeout(close, prefersReducedMotion() ? 2500 : IDLE_MS);
     return () => clearTimeout(t);
   }, [phase, played, close]);
 
+  // Panen: tunjukkan sebentar lalu masuk ke aplikasi.
   useEffect(() => {
     if (stage !== last) return undefined;
     const t = setTimeout(close, 1600);
     return () => clearTimeout(t);
   }, [stage, last, close]);
 
+  // Esc = lewati.
   useEffect(() => {
     if (phase !== 'show') return undefined;
     const onKey = (e) => e.key === 'Escape' && close();
@@ -64,7 +93,7 @@ export function SplashScreen() {
       setBurst((b) => b + 1);
       return;
     }
-
+    // Tetes air jatuh di posisi ketukan.
     const rect = e.currentTarget.getBoundingClientRect();
     const id = (dropId.current += 1);
     const x = e.clientX ? e.clientX - rect.left : rect.width / 2;
@@ -160,6 +189,7 @@ export function SplashScreen() {
   );
 }
 
+// ---------- Latar animasi: blob gradien yang bergerak pelan + grid titik ----------
 export function AnimatedBackground() {
   return (
     <div className="fs-bg" aria-hidden="true">
@@ -171,6 +201,7 @@ export function AnimatedBackground() {
   );
 }
 
+// ---------- Loader halaman: spinner + kerangka (skeleton) berkilau ----------
 export function PageLoader({ label = 'Memuat data…', cards = 3 }) {
   return (
     <div className="fs-page-enter space-y-6 py-4" role="status" aria-live="polite">
@@ -189,6 +220,9 @@ export function PageLoader({ label = 'Memuat data…', cards = 3 }) {
   );
 }
 
+// ---------- Carousel auto-swipe ----------
+// - Bergeser otomatis tiap `interval` ms, berhenti saat disorot kursor/fokus.
+// - Bisa digeser dengan sentuhan/drag, tombol panah, titik navigasi, dan keyboard.
 export function Carousel({ children, interval = 5000, label = 'Carousel', className = '' }) {
   const slides = Children.toArray(children);
   const n = slides.length;
@@ -313,6 +347,8 @@ export function Carousel({ children, interval = 5000, label = 'Carousel', classN
   );
 }
 
+// ---------- Marquee strip: pita teks berjalan tanpa henti ----------
+// Isi digandakan supaya putaran mulus. Berhenti saat disorot kursor.
 export function Marquee({ items = [], label = 'Info berjalan', speed = 40 }) {
   if (!items.length) return null;
   const row = (hidden) => (
