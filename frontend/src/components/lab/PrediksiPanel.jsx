@@ -333,7 +333,7 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
       </div>
 
       {/* Tabel */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <div className={CARD}>
           <CardHeader
             title="Rincian per minggu"

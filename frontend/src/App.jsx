@@ -28,6 +28,8 @@ const BrandIcon = () => (
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const activeLabel = NAV_ITEMS.find((item) => item.id === activeTab)?.label;
 
   // Font navbar dimuat sekali dari Google Fonts.
   useEffect(() => {
@@ -42,8 +44,29 @@ function App() {
     document.head.appendChild(link);
   }, []);
 
+  // Tombol Esc menutup menu; menu juga tertutup sendiri bila layar dilebarkan ke >= 1024px.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => {
+      if (wide.matches) setMenuOpen(false);
+    };
+
+    window.addEventListener('keydown', onKey);
+    wide.addEventListener('change', onWide);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', onWide);
+    };
+  }, [menuOpen]);
+
   const changeTab = (id) => {
     setActiveTab(id);
+    setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -72,8 +95,8 @@ function App() {
             </span>
           </button>
 
-          {/* Tengah: menu */}
-          <div className="flex min-w-0 items-center gap-5 overflow-x-auto sm:gap-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Tengah: menu (layar lebar, >= 1024px) */}
+          <div className="hidden min-w-0 items-center gap-6 lg:flex xl:gap-10">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
 
@@ -101,24 +124,79 @@ function App() {
             })}
           </div>
 
-          {/* Kanan: akun / toko */}
-          <div className="flex shrink-0 items-center gap-3">
+          {/* Layar kecil (< 1024px): nama menu aktif di tengah */}
+          <span className="min-w-0 flex-1 truncate text-center text-lg font-semibold text-slate-900 lg:hidden">
+            {activeLabel}
+          </span>
+
+          {/* Kanan: akun / toko, lalu tombol menu di layar kecil */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-semibold text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-semibold text-white sm:h-11 sm:w-11"
               aria-hidden="true"
             >
               TFB
             </div>
-            <span className="hidden text-lg font-semibold text-slate-900 md:block">
+            <span className="hidden text-lg font-semibold text-slate-900 xl:block">
               Toko Farm Berkah
             </span>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="menu-mobile"
+              aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 lg:hidden"
+            >
+              <i className={`bi ${menuOpen ? 'bi-x-lg' : 'bi-list'}`} aria-hidden="true" />
+            </button>
           </div>
         </nav>
+
+        {/* Menu tarik-turun untuk HP dan tablet */}
+        {menuOpen && (
+          <div
+            id="menu-mobile"
+            style={NAV_FONT}
+            className="mx-auto mt-2 max-w-[1500px] overflow-hidden rounded-3xl border border-gray-200 bg-white/90 p-2 shadow-[0_8px_30px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:hidden"
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => changeTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    active
+                      ? 'bg-teal-50 font-semibold text-teal-800'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                  {active && <i className="bi bi-check2 text-xl" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
+
+      {/* Latar gelap tipis saat menu terbuka; ketuk untuk menutup */}
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label="Tutup menu"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/10 lg:hidden"
+        />
+      )}
 
       {/* pt-28: ruang agar konten tidak tertutup navbar yang fixed */}
       {/* key = activeTab: setiap pindah menu, konten masuk dengan animasi */}
-      <main key={activeTab} className="fs-page-enter relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-28">
+      <main key={activeTab} className="fs-page-enter relative z-10 mx-auto max-w-7xl px-3 pb-8 pt-24 sm:px-4 sm:pt-28">
         {activeTab === 'dashboard' && <Dashboard />}
         {activeTab === 'data' && <InventoryTable />}
         {activeTab === 'mlops' && <ModelPerformance />}
