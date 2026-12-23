@@ -12,7 +12,7 @@ penjualan,cleaning,"duplikat persis (semua kolom, kecuali nomor baris)",0,dikara
 penjualan,cleaning,verifikasi kolom tanpa nama = selisih hari pesan->keluar,0,terverifikasi,cocok 709 dari 709 baris
 penjualan,cleaning,tanggal keluar < tanggal pemesanan,0,ditandai; selisih_hari dikosongkan,
 penjualan,cleaning,total_transaksi != jumlah x harga - diskon,0,ditandai,
-penjualan,cleaning,tanggal barang keluar setelah 2026-11-22 (masa depan),0,dikeluarkan dari pemodelan,"periksa: salah ketik tahun/bulan, atau pesanan terjadwal?"
+penjualan,cleaning,tanggal barang keluar setelah 2026-12-22 (masa depan),0,dikeluarkan dari pemodelan,"periksa: salah ketik tahun/bulan, atau pesanan terjadwal?"
 penjualan,cleaning,ringkasan,0,selesai,709 baris awal -> 709 baris lolos validitas
 stok,cleaning,header ganda (mis. tanggal_pemesanantanggal_pemesanan),0,diperbaiki,
 stok,cleaning,baris kosong total,0,dikarantina (dibuang),
@@ -27,7 +27,7 @@ stok,cleaning,stok_awal + jumlah_masuk != total_tersedia,0,ditandai,
 stok,cleaning,total_tersedia - demand != stok_akhir,0,ditandai,
 stok,cleaning,demand > total_tersedia (stok akhir negatif / kehabisan),0,ditandai,
 stok,cleaning,stok_awal != stok_akhir baris sebelumnya (produk sama; urutan file),288,ditandai,sisa akhir bulan dibagikan/dipakai sendiri (rantai stok putus di awal bulan); lihat uji di Tahap 3; bukan dibuang
-stok,cleaning,tanggal setelah 2026-11-22 (masa depan),0,dikeluarkan dari pemodelan,
+stok,cleaning,tanggal setelah 2026-12-22 (masa depan),0,dikeluarkan dari pemodelan,
 stok,cleaning,ringkasan,0,selesai,709 baris awal -> 709 baris lolos validitas
 tenaga_kerja,cleaning,validasi,0,ok,jumlah tenaga kerja = 10
 integrasi,integration,produk tidak terjual > 26 minggu terakhir,15,ditandai,"apakah produk dihentikan? jika ya, jangan diprediksi"

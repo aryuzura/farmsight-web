@@ -27,6 +27,7 @@ const bodyRowStyle = { height: TABLE_ROW_H };
 const stickyHead = 'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_#e5e7eb]';
 
 const EVENT_MODES = [
+  { id: 'jadwal', label: 'Jadwal resmi' },
   { id: 'auto', label: 'Otomatis (pola historis)' },
   { id: 'manual', label: 'Atur sendiri' },
   { id: 'none', label: 'Tanpa bazar' },
@@ -71,6 +72,14 @@ function LegendItem({ children, swatch }) {
   );
 }
 
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const fmtTanggal = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return y && m && d ? `${d} ${BULAN[m - 1]} ${y}` : iso;
+};
+// "Mini Bazaar 23 Okt 2026" untuk minggu yang punya tanggal bazar resmi.
+const labelAcara = (list) => (list ?? []).map((t) => `${t.jenis} ${fmtTanggal(t.tanggal)}`).join(', ');
+
 export function PredictionTooltip({ active, payload, label, isRp }) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
@@ -78,7 +87,7 @@ export function PredictionTooltip({ active, payload, label, isRp }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm shadow-lg">
       <p className="mb-1 font-semibold text-gray-900">Minggu {fmtWeek(label)}{d.extrap ? ' (perpanjangan)' : ''}</p>
-      {d.event && <p className="text-amber-700">Minggu bazar/mini bazar</p>}
+      {d.event && <p className="text-amber-700">{d.acara ? d.acara : 'Minggu bazar/mini bazar (perkiraan)'}</p>}
       {d.actual != null && <p className="text-gray-700">Aktual: <b>{f(d.actual)}</b></p>}
       {d.mean != null && (
         <>
@@ -90,18 +99,20 @@ export function PredictionTooltip({ active, payload, label, isRp }) {
   );
 }
 
-export default function PrediksiPanel({ products, riwayat, scope, setScope, horizon, setHorizon, conf, setConf, target, setTarget, selected }) {
+export default function PrediksiPanel({ products, riwayat, scope, setScope, horizon, setHorizon, conf, setConf, target, setTarget, selected, jadwal = null }) {
   const isRp = target === 'pendapatan';
 
-  const [eventMode, setEventMode] = useState('auto');
+  const hasJadwal = !!jadwal?.tersedia;
+  const [eventMode, setEventMode] = useState(hasJadwal ? 'jadwal' : 'auto');
+  const eventModes = hasJadwal ? EVENT_MODES : EVENT_MODES.filter((m) => m.id !== 'jadwal');
   const [manualWeeks, setManualWeeks] = useState([]);
   const [scalePct, setScalePct] = useState(100);
   const share = useMemo(() => eventShare(riwayat), [riwayat]);
   const fallbackUplift = useMemo(() => bazaarUplift(riwayat).global, [riwayat]);
   const weekList = useMemo(() => horizonWeeks(selected, horizon), [selected, horizon]);
   const ev = useMemo(
-    () => makeEventConfig({ mode: eventMode, weeks: weekList, share: share.share, manual: manualWeeks, scale: scalePct / 100, fallbackUplift }),
-    [eventMode, weekList, share.share, manualWeeks, scalePct, fallbackUplift],
+    () => makeEventConfig({ mode: eventMode, weeks: weekList, share: share.share, manual: manualWeeks, scale: scalePct / 100, fallbackUplift, jadwal }),
+    [eventMode, weekList, share.share, manualWeeks, scalePct, fallbackUplift, jadwal],
   );
   const toggleWeek = (w) => setManualWeeks((cur) => (cur.includes(w) ? cur.filter((x) => x !== w) : [...cur, w]));
   const nEventWeeks = ev.flags.filter(Boolean).length;
@@ -137,10 +148,11 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
       band: w.upper - w.lower,
       extrap: w.extrap,
       event: w.event,
+      acara: w.event && eventMode === 'jadwal' ? labelAcara(jadwal?.acaraPerMinggu?.[w.week]) || null : null,
     }));
     if (last) hist[hist.length - 1] = { ...hist[hist.length - 1], lowerBase: last.actual };
     return [...hist, ...fut];
-  }, [actual, fc]);
+  }, [actual, fc, eventMode, jadwal]);
 
   const fmtAxis = (v) => (isRp ? fmtRpCompact(v) : fmtNum(v, 0));
   const nModel = Math.max(...selected.map((p) => p.fc.length), MODEL_WEEKS_FALLBACK);
@@ -198,10 +210,23 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
           divider
           title="Jadwal bazar dan mini bazar"
           desc="Bazar dan mini bazar dihitung sebagai satu jenis event. Minggu event memakai level permintaan saat bazar dari data pipeline."
-          action={<Segmented label="Jadwal event" value={eventMode} onChange={setEventMode} options={EVENT_MODES} />}
+          action={<Segmented label="Jadwal event" value={eventMode} onChange={setEventMode} options={eventModes} />}
         />
 
         <div className="space-y-4">
+          {eventMode === 'jadwal' && hasJadwal && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <MiniFact label="Minggu bazar terjadwal" value={jadwal.event.length} sub={`dari ${jadwal.pasti.length} minggu berjadwal pasti`} />
+                <MiniFact label="Jadwal pasti sampai" value={jadwal.pastiSampai ? fmtWeek(jadwal.pastiSampai) : '-'} sub="minggu terakhir" />
+                <MiniFact label="Minggu bazar di prediksi" value={nEventWeeks} sub={`dari ${horizon} minggu`} />
+              </div>
+              <InfoBox>
+                Minggu bazar mengikuti jadwal pasti dari pengelola{jadwal.tanggal.length ? ` (${labelAcara(jadwal.tanggal)})` : ''}. Model bekerja per minggu (Senin–Minggu), jadi tiap tanggal bazar ditandai pada minggu yang memuatnya, misalnya 23 Okt (Jumat) masuk minggu 19 Okt. Minggu setelah jadwal pasti berakhir disebar mengikuti frekuensi historis ({fmtPct(share.share, 0)}).
+              </InfoBox>
+            </>
+          )}
+
           {eventMode === 'auto' && (
             <>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -351,7 +376,7 @@ export default function PrediksiPanel({ products, riwayat, scope, setScope, hori
               <tbody>
                 {fc.weeks.map((w) => (
                   <tr key={w.h} className="border-b border-gray-100" style={bodyRowStyle}>
-                    <td className="pr-2 text-gray-700">{w.h}. {fmtWeek(w.week)}{w.extrap && <span className="ml-1 text-xs text-amber-600">perp.</span>}{w.event && <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">bazar</span>}</td>
+                    <td className="pr-2 text-gray-700">{w.h}. {fmtWeek(w.week)}{w.extrap && <span className="ml-1 text-xs text-amber-600">perp.</span>}{w.event && <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{eventMode === 'jadwal' && jadwal?.acaraPerMinggu?.[w.week] ? labelAcara(jadwal.acaraPerMinggu[w.week]) : 'bazar'}</span>}</td>
                     <td className="pr-2 text-right tabular-nums font-medium">{isRp ? fmtRpCompact(w.mean) : fmtNum(w.mean, 2)}</td>
                     <td className="text-right tabular-nums text-gray-500">{isRp ? `${fmtRpCompact(w.lower)} - ${fmtRpCompact(w.upper)}` : `${fmtNum(w.lower, 1)} - ${fmtNum(w.upper, 1)}`}</td>
                   </tr>

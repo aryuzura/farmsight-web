@@ -5,6 +5,7 @@ import { PageLoader } from './fx';
 const ModelPerfomance = () => {
   const [models, setModels] = useState([]);
   const [inventory, setInventory] = useState([]);
+  const [benchmark, setBenchmark] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -17,9 +18,11 @@ const ModelPerfomance = () => {
         setLoading(true);
         setError('');
 
-        const [forecastResponse, inventoryResponse] = await Promise.all([
+        const [forecastResponse, inventoryResponse, benchmarkResponse] = await Promise.all([
           fetchApi('/api/forecast'),
           fetchApi('/api/inventory'),
+          // Opsional: data lama belum punya perbandingan benchmark.
+          fetchApi('/api/model/benchmark').catch(() => null),
         ]);
 
         if (
@@ -55,6 +58,7 @@ const ModelPerfomance = () => {
             RMSE: normalizeNumber(item.RMSE ?? item.rmse),
             MAE: normalizeNumber(item.MAE ?? item.mae),
             MASE: normalizeNumber(item.MASE ?? item.mase),
+            RMSSE: normalizeNumber(item.RMSSE ?? item.rmsse),
             Safety_Stock: normalizeNumber(
               item.Safety_Stock ?? item.safety_stock
             ),
@@ -66,6 +70,7 @@ const ModelPerfomance = () => {
         );
 
         setInventory(inventoryResponse);
+        setBenchmark(benchmarkResponse && benchmarkResponse.tersedia ? benchmarkResponse : null);
       } catch (err) {
         if (!cancelled) {
           console.error('Model Performance error:', err);
@@ -535,6 +540,64 @@ const ModelPerfomance = () => {
         </div>
       </section>
 
+      {/* PERBANDINGAN DENGAN BENCHMARK */}
+      {benchmark && (
+        <section className="rounded-2xl bg-white p-6 shadow-sm">
+          <h3 className="text-lg font-semibold text-gray-800">
+            Perbandingan dengan 5 Benchmark (Periode Test)
+          </h3>
+          <p className="mt-1 mb-4 text-sm text-gray-500">
+            Model utama (ARIMA dan Croston/SBA) dibandingkan dengan Zero, Mean,
+            SES, TSB, dan Aggregation (ADIDA) pada {benchmark.n_produk} produk
+            bermodel. Benchmark hanya pembanding dan tidak ikut dipilih. MASE
+            dan RMSSE di bawah 1 berarti lebih baik daripada tebakan naive.
+          </p>
+
+          <div className="max-h-96 overflow-auto rounded-lg border border-gray-200">
+            <table className="min-w-full text-left text-sm text-gray-600">
+              <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-700 shadow-sm">
+                <tr>
+                  <th className="whitespace-nowrap px-5 py-3">Metode</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSE</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSSE</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MAE</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MASE</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">RMSE terkecil</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">MAE terkecil</th>
+                </tr>
+              </thead>
+              <tbody>
+                {benchmark.ringkasan.map((row) => (
+                  <tr key={row.metode} className={`border-b hover:bg-gray-50 ${row.utama ? 'bg-blue-50/40' : ''}`}>
+                    <td className="px-5 py-3 font-medium text-gray-900">
+                      {row.label}
+                      {row.utama && (
+                        <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-700">utama</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmse, 3)}</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmsse, 3)}</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_mae, 3)}</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_mase, 3)}</td>
+                    <td className="px-5 py-3 text-right">{row.n_rmse_terkecil ?? '-'} produk</td>
+                    <td className="px-5 py-3 text-right">{row.n_mae_terkecil ?? '-'} produk</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+            Zero (selalu meramal 0) terlihat unggul pada MAE dan MASE karena
+            sebagian besar minggu test bernilai nol, dan MAE paling kecil bila
+            ramalannya sama dengan median (di sini 0). Pada RMSE dan RMSSE,
+            Zero justru paling buruk, dan ramalan 0 tidak berguna untuk
+            menyiapkan stok. Karena itu RMSE dan RMSSE dipakai sebagai acuan
+            akurasi utama. Selisih antar metode kecil karena data test sedikit.
+          </p>
+        </section>
+      )}
+
       {/* DETAIL PEMANTAUAN MODEL */}
       <section className="rounded-2xl bg-white p-6 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -587,6 +650,7 @@ const ModelPerfomance = () => {
                 <th className="whitespace-nowrap px-5 py-3 text-right">RMSE</th>
                 <th className="whitespace-nowrap px-5 py-3 text-right">MAE</th>
                 <th className="whitespace-nowrap px-5 py-3 text-right">MASE</th>
+                <th className="whitespace-nowrap px-5 py-3 text-right">RMSSE</th>
                 <th className="whitespace-nowrap px-5 py-3 text-right">
                   Safety Stock
                 </th>
@@ -634,6 +698,10 @@ const ModelPerfomance = () => {
                   </td>
 
                   <td className="px-5 py-4 text-right">
+                    {formatMetric(item.RMSSE)}
+                  </td>
+
+                  <td className="px-5 py-4 text-right">
                     {formatMetric(item.Safety_Stock)}
                   </td>
 
@@ -666,7 +734,7 @@ const ModelPerfomance = () => {
               {filteredModels.length === 0 && (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={10}
                     className="px-5 py-8 text-center text-gray-500"
                   >
                     Tidak ada data yang sesuai dengan pencarian.

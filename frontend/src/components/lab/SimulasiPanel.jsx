@@ -18,7 +18,7 @@ const PRESETS = [
   { id: 'telat', label: 'Pasokan terlambat 2 minggu', params: { delayDays: 14 } },
   { id: 'putus', label: 'Pemasok kirim separuh', params: { supplyCutPct: 50, delayDays: 7 } },
   { id: 'lonjak', label: 'Lonjakan permintaan +50%', params: { demandPct: 50 } },
-  { id: 'pipeline', label: 'Bazar sesuai pipeline (1 per 4 minggu)', params: { bazaarMode: 'pipeline' } },
+  { id: 'pipeline', label: 'Bazar sesuai jadwal resmi (Okt–Des 2026)', params: { bazaarMode: 'pipeline' } },
   { id: 'bazaar', label: 'Tambah 3 minggu bazar', params: { bazaarWeeks: 3 } },
   { id: 'mini', label: 'Tambah 3 minggu mini bazar', params: { miniWeeks: 3 } },
   { id: 'siap', label: 'Bazar 2 minggu, stok disiapkan', params: { bazaarWeeks: 2, useEventPolicy: true } },
@@ -182,10 +182,13 @@ function BazaarDataCard({ summary }) {
       <h3 className="font-semibold text-gray-900">Dasar data skenario bazar</h3>
       <p className="mb-3 text-sm text-gray-500">
         Lonjakan, safety stock, dan ROP saat bazar diambil dari hasil pipeline per produk. Mini bazar memakai sebagian lonjakan yang sama.
+        {summary.mingguAwal && (
+          <> Kebutuhan di bawah dihitung untuk {summary.nMingguHorizon} minggu pertama (minggu {fmtWeek(summary.mingguAwal)} s/d {fmtWeek(summary.mingguAkhir)}), sama dengan horizon forecast penelitian, dengan {summary.nMingguEventJadwal} minggu bazar sesuai jadwal resmi.</>
+        )}
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Kebutuhan 4 minggu, normal" value={fmtNum(summary.kebutuhanNormal, 1)} sub="unit, semua produk terpilih" />
-        <Stat label="Kebutuhan 4 minggu, dengan bazar" value={fmtNum(summary.kebutuhanBazar, 1)} sub="1 minggu bazar, posisi belum pasti" tone="teal" />
+        <Stat label={`Kebutuhan ${summary.nMingguHorizon} minggu, normal`} value={fmtNum(summary.kebutuhanNormal, 1)} sub="unit, semua produk terpilih" />
+        <Stat label={`Kebutuhan ${summary.nMingguHorizon} minggu, dengan bazar`} value={fmtNum(summary.kebutuhanBazar, 1)} sub={`${summary.nMingguEventJadwal} minggu bazar sesuai jadwal`} tone="teal" />
         <Stat label="Tambahan unit karena bazar" value={`+${fmtNum(summary.tambahan, 1)}`} sub={`Setara ${fmtRpCompact(summary.tambahanRp)}`} tone="amber" />
         <Stat label="Bukti event lemah" value={`${summary.lemah} / ${summary.n}`} sub={`${summary.batas} produk memakai batas rasio 5x`} tone={summary.lemah > 0 ? 'amber' : 'default'} />
       </div>
@@ -204,7 +207,7 @@ function BazaarDataCard({ summary }) {
                 <th className={`pr-2 ${stickyHead}`}>Produk</th>
                 <th className={`pr-2 text-right ${stickyHead}`}>Rasio bazar</th>
                 <th className={`pr-2 ${stickyHead}`}>Bukti</th>
-                <th className={`pr-2 text-right ${stickyHead}`}>Kebutuhan 4 mgg</th>
+                <th className={`pr-2 text-right ${stickyHead}`}>Kebutuhan {summary.nMingguHorizon} mgg</th>
                 <th className={`pr-2 text-right ${stickyHead}`}>SS biasa - event</th>
                 <th className={`pr-2 text-right ${stickyHead}`}>ROP biasa - event</th>
                 <th className={stickyHead}>Uji pada minggu event</th>
@@ -302,7 +305,7 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
     if (eventActive) {
       bullets.push(
         params.bazaarMode === 'pipeline'
-          ? `Skenario pipeline: 1 minggu bazar tiap 4 minggu, posisinya belum pasti sehingga permintaan dibagi rata (prediksi dari forecast_skenario_mingguan).`
+          ? `Skenario pipeline: minggu bazar mengikuti jadwal resmi Okt–Des 2026 (23 Okt, 20 Nov, 4 Des, 11 Des), prediksi per minggu dari forecast_skenario_mingguan. Minggu setelah 27 Des 2026 memakai forecast dasar.`
           : `${params.bazaarWeeks} minggu bazar penuh dan ${params.miniWeeks} minggu mini bazar (${params.miniStrengthPct}% dari lonjakan bazar) dalam ${horizon} minggu${hasBz ? ', lonjakan per produk sesuai data skenario' : ''}.`,
       );
     }
@@ -405,7 +408,7 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
               </div>
               {params.bazaarMode === 'pipeline' && hasBz ? (
                 <p className="text-sm text-gray-600">
-                  Memakai prediksi skenario dari pipeline: 1 minggu bazar tiap 4 minggu dengan posisi belum pasti, jadi lonjakan dibagi rata ke semua minggu. Pilih "Atur sendiri" untuk menentukan jumlah minggu bazar dan mini bazar.
+                  Memakai prediksi skenario dari pipeline dengan jadwal bazar resmi: mini bazar 23 Okt, 20 Nov, 11 Des 2026 dan bazar 4 Des 2026. Lonjakan hanya terjadi di minggu-minggu itu; minggu setelah 27 Des 2026 memakai forecast dasar. Pilih "Atur sendiri" untuk menentukan jumlah minggu bazar dan mini bazar.
                 </p>
               ) : (
                 <>

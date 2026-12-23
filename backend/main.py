@@ -9,6 +9,7 @@ import pandas as pd
 import numpy as np
 
 import os
+import json
 
 
 
@@ -440,6 +441,7 @@ def get_forecast():
                 "rmse",
                 "mae",
                 "mase",
+                "rmsse",
                 "tier_model",
                 "keandalan",
                 "catatan_keandalan",
@@ -539,6 +541,7 @@ def get_forecast():
             "model_terbaik",
             "mae",
             "mase",
+            "rmsse",
             "tier_model",
             "keandalan",
             "catatan_keandalan",
@@ -1388,15 +1391,109 @@ def read_optional_csv(filename):
         return None
 
 
+METODE_LABEL = {
+    "croston_sba": "Croston/SBA",
+    "arima": "ARIMA",
+    "zero": "Zero",
+    "mean": "Mean",
+    "ses": "SES",
+    "tsb": "TSB",
+    "adida": "Aggregation (ADIDA)",
+}
+
+
+@app.get("/api/model/benchmark")
+def get_model_benchmark():
+    """
+    Perbandingan model terpilih (ARIMA / Croston-SBA) dengan 5 benchmark di periode test
+    (perbandingan_benchmark.csv). Benchmark hanya pembanding, tidak ikut dipilih.
+    - ringkasan: rata-rata MAE/RMSE/MASE/RMSSE per metode + jumlah produk dengan metrik terkecil
+    - produk: metrik model terpilih vs metode dengan RMSE/MAE test terkecil per produk
+    """
+    df = read_optional_csv("perbandingan_benchmark.csv")
+    if df is None or df.empty:
+        return {"tersedia": False, "ringkasan": [], "produk": []}
+
+    metode = [m for m in METODE_LABEL if f"rmse_{m}" in df.columns]
+    for m in metode:
+        for k in ("mae", "rmse", "mase", "rmsse", "bias"):
+            if f"{k}_{m}" in df.columns:
+                df = numeric_column(df, f"{k}_{m}")
+
+    def mean_of(col):
+        if col not in df.columns:
+            return None
+        v = pd.to_numeric(df[col], errors="coerce").mean()
+        return None if pd.isna(v) else float(v)
+
+    ringkasan = []
+    for m in metode:
+        ringkasan.append({
+            "metode": m,
+            "label": METODE_LABEL[m],
+            "utama": m in ("croston_sba", "arima"),
+            "rata_mae": mean_of(f"mae_{m}"),
+            "rata_rmse": mean_of(f"rmse_{m}"),
+            "rata_mase": mean_of(f"mase_{m}"),
+            "rata_rmsse": mean_of(f"rmsse_{m}"),
+            "n_rmse_terkecil": int((df.get("metode_terbaik_test_rmse") == m).sum()) if "metode_terbaik_test_rmse" in df.columns else None,
+            "n_mae_terkecil": int((df.get("metode_terbaik_test_mae") == m).sum()) if "metode_terbaik_test_mae" in df.columns else None,
+            "n_dikalahkan_model": int(df[f"menang_vs_{m}"].astype(str).str.lower().isin(["true", "1"]).sum()) if f"menang_vs_{m}" in df.columns else None,
+        })
+
+    produk = []
+    for _, r in df.iterrows():
+        t = r.get("model_terpilih")
+        produk.append({
+            "kode_produk": r.get("kode_produk"),
+            "model_terpilih": t,
+            "persen_minggu_nol_test": r.get("persen_minggu_nol_test"),
+            "rmse_model": r.get(f"rmse_{t}"),
+            "rmsse_model": r.get(f"rmsse_{t}"),
+            "mase_model": r.get(f"mase_{t}"),
+            "rmse_zero": r.get("rmse_zero"),
+            "rmsse_zero": r.get("rmsse_zero"),
+            "mase_zero": r.get("mase_zero"),
+            "metode_terbaik_test_rmse": r.get("metode_terbaik_test_rmse"),
+            "metode_terbaik_test_mae": r.get("metode_terbaik_test_mae"),
+        })
+    return {
+        "tersedia": True,
+        "n_produk": int(len(df)),
+        "ringkasan": jsonable_records(ringkasan),
+        "produk": jsonable_records(produk),
+    }
+
+
+def jsonable_records(rows):
+    out = []
+    for row in rows:
+        clean = {}
+        for k, v in row.items():
+            if isinstance(v, float) and (np.isnan(v) or np.isinf(v)):
+                v = None
+            elif hasattr(v, "item"):
+                v = v.item()
+                if isinstance(v, float) and (np.isnan(v) or np.isinf(v)):
+                    v = None
+            elif v is not None and not isinstance(v, (str, int, float, bool)) and pd.isna(v):
+                v = None
+            clean[k] = v
+        out.append(clean)
+    return out
+
+
 def build_skenario_payload():
     """
     Data skenario bazar/mini bazar untuk Laboratorium Prediksi.
     Semua file bersifat opsional: bila tidak ada, fitur simulasi kembali ke
     perilaku lama (uplift global dari data historis).
 
-    - bazar: ringkasan per produk (rasio bazar, kebutuhan 4 minggu normal vs bazar)
-    - forecast: prediksi mingguan skenario 'normal_tanpa_event' dan
-      'asumsi_bazar_posisi_tak_pasti' (1 minggu bazar per 4 minggu)
+    - bazar: ringkasan per produk (rasio bazar, kebutuhan sepanjang horizon skenario normal vs bazar;
+      kolom kebutuhan_4mgg_* memakai nama lama tetapi isinya total n_minggu_horizon minggu)
+    - forecast: prediksi mingguan skenario 'normal_tanpa_event' dan 'jadwal_aktual'
+      (jadwal bazar pasti) atau 'asumsi_bazar_posisi_tak_pasti' (versi lama), plus status_minggu
+    - jadwal: minggu event menurut jadwal pasti dan minggu terakhir yang jadwalnya pasti
     - ss_rop: safety stock & ROP biasa vs saat event
     - versi_event: versi model terpilih (sadar event / buta event)
     - validasi: hasil uji model pada minggu event
@@ -1425,9 +1522,34 @@ def build_skenario_payload():
             fc["minggu_mulai"], errors="coerce"
         ).dt.strftime("%Y-%m-%d")
         fc = fc.dropna(subset=["minggu_mulai", "prediksi"])
-        fc_records = clean_records(
-            fc[["kode_produk", "minggu_mulai", "skenario", "prediksi"]]
+        fc_cols = [c for c in ["kode_produk", "minggu_mulai", "skenario", "prediksi", "status_minggu"] if c in fc.columns]
+        fc_records = clean_records(fc[fc_cols])
+
+    jadwal = {"minggu_event": [], "minggu_pasti": [], "pasti_sampai": None}
+    if fc is not None and "status_minggu" in fc.columns:
+        st = fc[["minggu_mulai", "status_minggu"]].drop_duplicates().sort_values("minggu_mulai")
+        pasti = st[st["status_minggu"].astype(str).str.startswith("jadwal_pasti")]
+        jadwal["minggu_event"] = sorted(
+            st.loc[st["status_minggu"] == "jadwal_pasti_event", "minggu_mulai"].dropna().unique().tolist()
         )
+        jadwal["minggu_pasti"] = sorted(pasti["minggu_mulai"].dropna().unique().tolist())
+        jadwal["pasti_sampai"] = jadwal["minggu_pasti"][-1] if jadwal["minggu_pasti"] else None
+
+    # Tanggal bazar asli (harian) dari config.json notebook, untuk label "Mini Bazaar 23 Okt".
+    # Model bekerja mingguan, jadi tanggal ini dipetakan ke Senin minggunya (minggu_mulai).
+    jadwal["tanggal"] = []
+    try:
+        cfg_path = os.path.join(os.path.dirname(CSV_DIR), "config.json")
+        if os.path.exists(cfg_path):
+            with open(cfg_path, encoding="utf-8") as f:
+                cfg = json.load(f)
+            tgl = (cfg.get("pemodelan") or {}).get("tanggal_bazar_pasti") or {}
+            for t, jenis in sorted(tgl.items()):
+                d = pd.Timestamp(t)
+                senin = (d - pd.Timedelta(days=d.weekday())).strftime("%Y-%m-%d")
+                jadwal["tanggal"].append({"tanggal": d.strftime("%Y-%m-%d"), "jenis": str(jenis), "minggu_mulai": senin})
+    except Exception:
+        jadwal["tanggal"] = []
 
     bazar_cols = [
         "kode_produk", "tier_model", "metode_dasar", "versi_event",
@@ -1435,6 +1557,7 @@ def build_skenario_payload():
         "hanya_terjual_saat_event", "n_minggu_event", "n_event_terjual",
         "d_normal_minggu", "d_event_minggu", "kebutuhan_4mgg_normal",
         "kebutuhan_4mgg_dengan_bazar", "tambahan_unit_bazar",
+        "n_minggu_horizon", "n_minggu_event_jadwal",
     ]
     ss_cols = [
         "kode_produk", "keandalan", "sumber_sigma", "sigma_biasa",
@@ -1449,13 +1572,15 @@ def build_skenario_payload():
     ]
 
     payload = {
-        "bazar": pick(bazar, bazar_cols, bazar_cols[4:]),
+        # bukti_event berupa teks ('cukup'/'lemah'), jangan dijadikan angka.
+        "bazar": pick(bazar, bazar_cols, [c for c in bazar_cols[4:] if c != "bukti_event"]),
         "forecast": fc_records,
         "ss_rop": pick(ss, ss_cols, ss_cols[3:]),
         "versi_event": pick(
             versi, ["kode_produk", "versi_dipilih"]
         ),
         "validasi": pick(validasi, val_cols, val_cols[2:]),
+        "jadwal": jadwal,
     }
     payload["tersedia"] = len(payload["bazar"]) > 0
     return payload
@@ -1584,6 +1709,7 @@ def get_lab_data():
                 "rmse",
                 "mae",
                 "mase",
+                "rmsse",
                 "tier_model",
                 "keandalan",
                 "catatan_keandalan",

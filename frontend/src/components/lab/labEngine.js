@@ -59,6 +59,9 @@ const groupBy = (rows, keyFn) => {
   return m;
 };
 
+// Horizon kebutuhan stok di kartu Simulasi = horizon forecast penelitian (notebook bagian 5).
+export const HORIZON_KEBUTUHAN = 4;
+
 // Versi hasil tuning -> nama varian di validasi_event_test.csv.
 const VARIAN_BY_VERSI = { event: 'croston_sadar_event', buta: 'croston_buta_event' };
 
@@ -83,13 +86,45 @@ export function prepareProducts(produk = [], forecast = [], riwayat = [], skenar
   const tunBy = new Map((skenario?.versi_event ?? []).map((r) => [r.kode_produk, r]));
   const valBy = groupBy(skenario?.validasi ?? [], (r) => r.kode_produk);
   // Total prediksi skenario: rasio bazar/normal = pengali permintaan untuk mode pipeline.
+  // 'jadwal_aktual' = skenario dengan jadwal bazar pasti (versi baru);
+  // 'asumsi_bazar_posisi_tak_pasti' = 1 bazar per 4 minggu (versi lama).
   const scenSum = new Map();
+  const jadwalBy = new Map(); // kode -> Map(minggu -> prediksi skenario jadwal)
+  const normalBy = new Map(); // kode -> Map(minggu -> prediksi skenario tanpa event)
   (skenario?.forecast ?? []).forEach((r) => {
     const e = scenSum.get(r.kode_produk) ?? { normal: 0, bazar: 0 };
-    if (r.skenario === 'normal_tanpa_event') e.normal += num(r.prediksi);
-    else if (r.skenario === 'asumsi_bazar_posisi_tak_pasti') e.bazar += num(r.prediksi);
+    if (r.skenario === 'normal_tanpa_event') {
+      e.normal += num(r.prediksi);
+      if (!normalBy.has(r.kode_produk)) normalBy.set(r.kode_produk, new Map());
+      normalBy.get(r.kode_produk).set(r.minggu_mulai, Math.max(0, num(r.prediksi)));
+    } else if (r.skenario === 'jadwal_aktual' || r.skenario === 'asumsi_bazar_posisi_tak_pasti') {
+      e.bazar += num(r.prediksi);
+      if (r.skenario === 'jadwal_aktual') {
+        if (!jadwalBy.has(r.kode_produk)) jadwalBy.set(r.kode_produk, new Map());
+        jadwalBy.get(r.kode_produk).set(r.minggu_mulai, Math.max(0, num(r.prediksi)));
+      }
+    }
     scenSum.set(r.kode_produk, e);
   });
+  // Kebutuhan dihitung untuk HORIZON_KEBUTUHAN minggu pertama (= horizon forecast penelitian, 4 minggu),
+  // walau skenario pipeline diperpanjang sampai akhir jadwal pasti (kolom kebutuhan_4mgg_* = total 10 minggu).
+  const eventWeeks = new Set(skenario?.jadwal?.minggu_event ?? []);
+  const kebutuhanAwal = (kode) => {
+    const nm = normalBy.get(kode);
+    const jd = jadwalBy.get(kode);
+    if (!nm || !jd || !nm.size || !jd.size) return null;
+    const weeks = [...jd.keys()].sort().slice(0, HORIZON_KEBUTUHAN);
+    const normal = sum(weeks.map((w) => nm.get(w) ?? 0));
+    const bazar = sum(weeks.map((w) => jd.get(w) ?? 0));
+    return {
+      normal,
+      bazar,
+      n: weeks.length,
+      nEvent: weeks.filter((w) => eventWeeks.has(w)).length,
+      awal: weeks[0],
+      akhir: weeks[weeks.length - 1],
+    };
+  };
 
   return produk.map((p) => {
     const fc = fcBy.get(p.kode_produk) ?? [];
@@ -111,6 +146,7 @@ export function prepareProducts(produk = [], forecast = [], riwayat = [], skenar
       const sc = scenSum.get(p.kode_produk);
       const varian = t ? VARIAN_BY_VERSI[t.versi_dipilih] : null;
       const v = varian ? (valBy.get(p.kode_produk) ?? []).find((x) => x.varian === varian) : null;
+      const kAwal = kebutuhanAwal(p.kode_produk);
       bz = {
         rasio: Math.max(0, num(b.rasio_event, 1)),
         bukti: b.bukti_event ?? '-',
@@ -120,9 +156,15 @@ export function prepareProducts(produk = [], forecast = [], riwayat = [], skenar
         nEventTerjual: num(b.n_event_terjual),
         dNormal: num(b.d_normal_minggu),
         dEvent: num(b.d_event_minggu),
-        kebutuhanNormal: num(b.kebutuhan_4mgg_normal),
-        kebutuhanBazar: num(b.kebutuhan_4mgg_dengan_bazar),
-        tambahan: num(b.tambahan_unit_bazar),
+        // Data baru: 4 minggu pertama dari prediksi skenario per minggu. Data lama: kolom kebutuhan_4mgg_*.
+        kebutuhanNormal: kAwal ? kAwal.normal : num(b.kebutuhan_4mgg_normal),
+        kebutuhanBazar: kAwal ? kAwal.bazar : num(b.kebutuhan_4mgg_dengan_bazar),
+        nMingguHorizon: kAwal ? kAwal.n : 4,
+        nMingguEventJadwal: kAwal ? kAwal.nEvent : 1,
+        mingguAwal: kAwal?.awal ?? null,
+        mingguAkhir: kAwal?.akhir ?? null,
+        jadwalFc: jadwalBy.get(p.kode_produk) ?? null,
+        tambahan: kAwal ? kAwal.bazar - kAwal.normal : num(b.tambahan_unit_bazar),
         sigmaEvent: num(s?.sigma_event),
         ssEvent: s ? num(s.safety_stock_event) : null,
         ropEvent: s ? num(s.reorder_point_event) : null,
@@ -215,10 +257,39 @@ export function horizonWeeks(products = [], horizon) {
 // - auto: minggu event disebar merata sesuai frekuensi historis (perkiraan, BUKAN jadwal pasti).
 // - manual: minggu yang ditandai pengguna.
 // - none: tanpa event sama sekali.
-export function makeEventConfig({ mode = 'auto', weeks = [], share = 0, manual = [], scale = 1, fallbackUplift = 0 }) {
+// Jadwal bazar pasti dari pipeline (skenario.jadwal): minggu event dan minggu yang jadwalnya sudah pasti.
+export function jadwalFromSkenario(skenario) {
+  const j = skenario?.jadwal ?? {};
+  return {
+    event: j.minggu_event ?? [],
+    pasti: j.minggu_pasti ?? [],
+    pastiSampai: j.pasti_sampai ?? null,
+    tersedia: (j.minggu_pasti ?? []).length > 0,
+    // Tanggal bazar asli per minggu (model mingguan: tanggal dipetakan ke Senin minggunya).
+    tanggal: j.tanggal ?? [],
+    acaraPerMinggu: (j.tanggal ?? []).reduce((acc, t) => {
+      (acc[t.minggu_mulai] ??= []).push(t);
+      return acc;
+    }, {}),
+  };
+}
+
+// mode 'jadwal': minggu di dalam jadwal pasti memakai jadwal itu; minggu sesudahnya disebar
+// mengikuti frekuensi historis (share), sama seperti mode 'auto'.
+export function makeEventConfig({ mode = 'auto', weeks = [], share = 0, manual = [], scale = 1, fallbackUplift = 0, jadwal = null }) {
   const manualSet = new Set(manual);
   let flags;
-  if (mode === 'manual') flags = weeks.map((w) => manualSet.has(w));
+  if (mode === 'jadwal' && jadwal?.tersedia) {
+    const ev = new Set(jadwal.event);
+    const pasti = new Set(jadwal.pasti);
+    let k = 0;
+    flags = weeks.map((w) => {
+      if (pasti.has(w)) return ev.has(w);
+      const i = k;
+      k += 1;
+      return Math.floor((i + 1) * share + 1e-9) > Math.floor(i * share + 1e-9);
+    });
+  } else if (mode === 'manual') flags = weeks.map((w) => manualSet.has(w));
   else if (mode === 'auto') flags = weeks.map((_, i) => Math.floor((i + 1) * share + 1e-9) > Math.floor(i * share + 1e-9));
   else flags = weeks.map(() => false);
   return { mode, flags, scale, fallbackUplift };
@@ -341,7 +412,7 @@ export const DEFAULT_PARAMS = {
   miniWeeks: 0,        // keputusan: minggu mini bazar
   miniStrengthPct: 40, // kekuatan mini bazar relatif terhadap bazar penuh (asumsi, bisa diubah)
   bazaarScalePct: 100, // skala lonjakan bazar terhadap rasio dari data skenario (100 = sesuai data)
-  bazaarMode: 'manual', // 'manual' atau 'pipeline' (1 minggu bazar per 4 minggu, posisi belum pasti)
+  bazaarMode: 'manual', // 'manual' atau 'pipeline' (jadwal bazar pasti dari pipeline)
   useEventPolicy: false, // pakai SS/ROP rekomendasi bazar sebagai kebijakan stok
   ssBoostPct: 0,       // keputusan: tambah safety stock (%)
   startStockPct: 100,  // stok awal terhadap level target (%)
@@ -393,12 +464,18 @@ function miniWeekSet(n, horizon, taken) {
 // Rencana event per produk: pengali permintaan tiap minggu, plus bobot event (s) untuk SS/ROP.
 // - manual: bazar penuh memakai rasio_event produk (skenario_bazar.csv); mini bazar memakai
 //   sebagian lonjakan itu (miniStrengthPct). Produk tanpa data skenario memakai uplift global.
-// - pipeline: pengali = total prediksi 'asumsi_bazar_posisi_tak_pasti' / 'normal_tanpa_event'.
-function eventPlan(p, horizon, prm, fallbackUplift) {
+// - pipeline: minggu yang ada di skenario 'jadwal_aktual' memakai prediksi pipeline minggu itu
+//   (jadwal bazar pasti); minggu sesudahnya memakai forecast dasar. Data lama (tanpa jadwal)
+//   memakai pengali rata = total 'asumsi_bazar_posisi_tak_pasti' / 'normal_tanpa_event'.
+function eventPlan(p, horizon, prm, fallbackUplift, weeks = []) {
   const flat = new Array(horizon).fill(1);
   const bz = p.bz;
   if (prm.bazaarMode === 'pipeline') {
     if (!bz) return { factors: flat, s: 0, scale: 1 };
+    if (bz.jadwalFc && bz.jadwalFc.size) {
+      const absolute = weeks.map((w) => (bz.jadwalFc.has(w) ? bz.jadwalFc.get(w) : null));
+      return { factors: flat, absolute, s: 1, scale: 1 };
+    }
     return { factors: flat.map(() => bz.pipelineRatio), s: 1, scale: 1 };
   }
   const full = bazaarWeekSet(prm.bazaarWeeks, horizon);
@@ -422,10 +499,13 @@ function scenarioForProduct(p, horizon, params, bzUplift, isScenario) {
   const override = prm.priceByProduct?.[p.kode];
   const pricePct = Number.isFinite(override) ? override : prm.pricePct;
   const demandMult = (1 + prm.demandPct / 100) * Math.pow(Math.max(0.01, 1 + pricePct / 100), -prm.elasticity);
-  const plan = eventPlan(p, horizon, prm, bzUplift);
+  const plan = eventPlan(p, horizon, prm, bzUplift, series.map((s) => s.week));
   const price = p.harga * (1 + pricePct / 100);
 
-  const demand = series.map((s, i) => s.mean * demandMult * plan.factors[i]);
+  const demand = series.map((s, i) => {
+    const abs = plan.absolute?.[i];
+    return (abs != null ? abs : s.mean * plan.factors[i]) * demandMult;
+  });
 
   const leadWeeks = p.leadTime * prm.ltMult + prm.delayDays / 7;
   const ssBase = SERVICE_Z * p.sigma * Math.sqrt(Math.max(p.leadTime, 0.01));
@@ -546,6 +626,10 @@ export function bazaarSummary(products = []) {
     n: rows.length,
     kebutuhanNormal: sum(rows.map((r) => r.kebutuhanNormal)),
     kebutuhanBazar: sum(rows.map((r) => r.kebutuhanBazar)),
+    nMingguHorizon: rows.length ? Math.max(...rows.map((r) => r.nMingguHorizon || 0)) : 4,
+    nMingguEventJadwal: rows.length ? Math.max(...rows.map((r) => r.nMingguEventJadwal || 0)) : 1,
+    mingguAwal: rows.map((r) => r.mingguAwal).filter(Boolean).sort()[0] ?? null,
+    mingguAkhir: rows.map((r) => r.mingguAkhir).filter(Boolean).sort().slice(-1)[0] ?? null,
     tambahan: sum(rows.map((r) => r.tambahan)),
     tambahanRp: sum(rows.map((r) => r.tambahan * r.harga)),
     lemah: rows.filter((r) => r.bukti === 'lemah').length,

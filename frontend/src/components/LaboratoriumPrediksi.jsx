@@ -4,7 +4,7 @@ import { PageLoader } from './fx';
 import HistorisPanel from './lab/HistorisPanel';
 import PrediksiPanel from './lab/PrediksiPanel';
 import SimulasiPanel from './lab/SimulasiPanel';
-import { DEFAULT_PARAMS, bazaarUplift, prepareProducts } from './lab/labEngine';
+import { DEFAULT_PARAMS, bazaarUplift, jadwalFromSkenario, prepareProducts } from './lab/labEngine';
 import { Notice, SectionHeader } from './lab/ui';
 
 const SECTIONS = [
@@ -58,6 +58,7 @@ const LaboratoriumPrediksi = () => {
     [raw],
   );
   const modeled = useMemo(() => products.filter((p) => p.terprediksi), [products]);
+  const jadwal = useMemo(() => jadwalFromSkenario(raw?.skenario), [raw]);
   const selected = useMemo(
     () => (scope === 'semua' ? modeled : modeled.filter((p) => p.kode === scope)),
     [modeled, scope],
@@ -120,6 +121,7 @@ const LaboratoriumPrediksi = () => {
           <Notice tone="amber">Belum ada produk yang memiliki prediksi model. Jalankan pipeline forecasting terlebih dahulu.</Notice>
         ) : (
           <PrediksiPanel
+            jadwal={jadwal}
             products={products}
             riwayat={raw.riwayat}
             scope={scope}

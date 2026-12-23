@@ -21,6 +21,7 @@ import {
   eventShare,
   horizonWeeks,
   makeEventConfig,
+  jadwalFromSkenario,
   prepareProducts,
 } from './lab/labEngine';
 
@@ -617,7 +618,8 @@ const Dashboard = () => {
   /*
    * Forecast pendapatan memakai mesin hitung Laboratorium Prediksi (labEngine)
    * dengan pengaturan awal yang sama: semua produk terprediksi, jadwal bazar
-   * otomatis sesuai frekuensi historis, skala lonjakan 100%, keyakinan 90%.
+   * resmi dari pipeline (Okt-Des 2026; minggu sesudahnya mengikuti frekuensi
+   * historis), skala lonjakan 100%, keyakinan 90%.
    * Dengan begitu angkanya sama dengan halaman Laboratorium Prediksi.
    */
   const labForecast = useMemo(() => {
@@ -644,12 +646,14 @@ const Dashboard = () => {
     const fallbackUplift = bazaarUplift(labData.riwayat).global;
     const weeks = horizonWeeks(modeled, forecastHorizon);
 
+    const jadwal = jadwalFromSkenario(labData.skenario);
     const ev = makeEventConfig({
-      mode: 'auto',
+      mode: jadwal.tersedia ? 'jadwal' : 'auto',
       weeks,
       share: share.share,
       scale: 1,
       fallbackUplift,
+      jadwal,
     });
 
     return {
@@ -1551,8 +1555,8 @@ const Dashboard = () => {
               </h2>
               <p className="mt-1 text-sm text-gray-500">
                 Memakai mesin hitung yang sama dengan Laboratorium
-                Prediksi: semua produk terprediksi, jadwal bazar otomatis,
-                dan keyakinan 90%.
+                Prediksi: semua produk terprediksi, jadwal bazar resmi
+                Okt–Des 2026, dan keyakinan 90%.
               </p>
             </div>
 
@@ -1676,7 +1680,7 @@ const Dashboard = () => {
                             <p className="mb-2 text-xs text-gray-500">{row.rentang}</p>
                             {row.event && (
                               <p className="mb-1 text-xs text-amber-700">
-                                Minggu bazar/mini bazar (perkiraan)
+                                Minggu bazar/mini bazar
                               </p>
                             )}
                             {row.extrap && (
@@ -1737,8 +1741,9 @@ const Dashboard = () => {
                 pendapatan sebenarnya.{' '}
                 {lowReliabilityCount > 0 &&
                   `${lowReliabilityCount} produk berkeandalan rendah. `}
-                Minggu bazar disebar mengikuti frekuensi historis, bukan
-                jadwal pasti.
+                Minggu bazar mengikuti jadwal pasti dari pengelola (23 Okt,
+                20 Nov, 4 Des, 11 Des 2026); minggu setelah 27 Des 2026
+                disebar mengikuti frekuensi historis.
                 {forecastView.horizon > forecastView.modelWeeks &&
                   ` Minggu ke-${forecastView.modelWeeks + 1} dan seterusnya diperpanjang dari level model dengan rentang yang makin lebar.`}{' '}
                 Gunakan sebagai perkiraan kasar. Pengaturan lanjutan
