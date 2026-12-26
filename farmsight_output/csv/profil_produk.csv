@@ -1,11 +1,11 @@
 kode_produk,nama_produk,status_produk,minggu_sejak_terakhir_jual,n_minggu_train,n_pos_train,adi,cv2,n_pos_test,pola_demand,layak_model,saran_metode
 MDT,MEDIA TANAM,aktif,0,99.0,37.0,2.675675675675676,0.5196690447879507,13.0,lumpy,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
 KKG,KANGKUNG,aktif,8,100.0,35.0,2.857142857142857,0.6282929973394176,5.0,lumpy,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
-BYM,BAYAM,tidak_aktif_terbaru,43,100.0,31.0,3.225806451612903,0.18604568356210724,0.0,intermittent,0,Tidak terjual > 26 minggu: konfirmasi apakah dihentikan; jangan diprediksi
-HSP,HASIL PANEN,tidak_aktif_terbaru,42,99.0,31.0,3.193548387096774,0.5400936385255647,0.0,lumpy,0,Tidak terjual > 26 minggu: konfirmasi apakah dihentikan; jangan diprediksi
-SAW,SAWI,tidak_aktif_terbaru,50,100.0,25.0,4.0,0.22950819672131142,0.0,intermittent,0,Tidak terjual > 26 minggu: konfirmasi apakah dihentikan; jangan diprediksi
-PLB,PERMEN LIDAH BUAYA,tidak_aktif_terbaru,41,100.0,24.0,4.166666666666667,0.5663551552001798,0.0,lumpy,0,Tidak terjual > 26 minggu: konfirmasi apakah dihentikan; jangan diprediksi
-SLD,SELADA,tidak_aktif_terbaru,58,100.0,20.0,5.0,0.16377129364142354,0.0,intermittent,0,Tidak terjual > 26 minggu: konfirmasi apakah dihentikan; jangan diprediksi
+BYM,BAYAM,tidak_aktif_terbaru,43,100.0,31.0,3.225806451612903,0.18604568356210724,0.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
+HSP,HASIL PANEN,tidak_aktif_terbaru,42,99.0,31.0,3.193548387096774,0.5400936385255647,0.0,lumpy,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
+SAW,SAWI,tidak_aktif_terbaru,50,100.0,25.0,4.0,0.22950819672131142,0.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
+PLB,PERMEN LIDAH BUAYA,tidak_aktif_terbaru,41,100.0,24.0,4.166666666666667,0.5663551552001798,0.0,lumpy,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
+SLD,SELADA,tidak_aktif_terbaru,58,100.0,20.0,5.0,0.16377129364142354,0.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
 PSK,PISANG KEPOK,aktif,1,99.0,16.0,6.1875,0.27679158448389224,7.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
 LDB,LIDAH BUAYA,aktif,4,97.0,16.0,6.0625,0.134578104275074,3.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
 MLB,MINUMAN LIDAH BUAYA,aktif,1,100.0,14.0,7.142857142857143,0.424976370510397,4.0,intermittent,1,Croston/SBA (bandingkan dengan ARIMA atau rata-rata bergerak; demand jarang)
