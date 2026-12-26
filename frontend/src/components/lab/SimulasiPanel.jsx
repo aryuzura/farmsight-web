@@ -311,7 +311,7 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
     }
     if (disrupted) {
       const dSS = sc.safetyStock - nm.safetyStock;
-      if (dSS > 0.05) recs.push(`Menurut rumus service level 95%, safety stock perlu naik sekitar ${fmtNum(dSS, 1)} unit (dari ${fmtNum(nm.safetyStock, 1)} ke ${fmtNum(sc.safetyStock, 1)}) dan titik pesan ulang (ROP) ke ${fmtNum(sc.rop, 1)} unit bila gangguan ini berlanjut.`);
+      if (dSS > 0.05) recs.push(`Menurut rumus dengan target service level 95%, safety stock perlu naik sekitar ${fmtNum(dSS, 1)} unit (dari ${fmtNum(nm.safetyStock, 1)} ke ${fmtNum(sc.safetyStock, 1)}) dan titik pesan ulang (ROP) ke ${fmtNum(sc.rop, 1)} unit bila gangguan ini berlanjut.`);
       recs.push('Siapkan pemasok cadangan atau pesan lebih awal untuk produk dengan fill rate terendah (lihat tabel dampak per produk).');
     }
     if (eventActive && !disrupted) {
@@ -582,7 +582,7 @@ export default function SimulasiPanel({ selected, horizon, conf, target, params,
         </table>
         </div>
         <p className="mt-3 text-xs text-gray-500">
-          Metode: permintaan skenario = prediksi tengah dikali perubahan permintaan, efek harga, dan lonjakan bazar/mini bazar. Stok disimulasikan dengan kebijakan order-up-to (target = ROP + permintaan 1 minggu), pasokan tiba setelah lead time ditambah keterlambatan, dikurangi bagian yang tidak terkirim. SS = 1,645 x sigma x akar(lead time) (service level 95%, sama dengan pipeline data).
+          Metode: permintaan skenario = prediksi tengah dikali perubahan permintaan, efek harga, dan lonjakan bazar/mini bazar. Stok disimulasikan dengan kebijakan order-up-to (target = ROP + permintaan 1 minggu), pasokan tiba setelah lead time ditambah keterlambatan, dikurangi bagian yang tidak terkirim. SS = 1,645 x sigma x akar(lead time) (target service level 95%, sama dengan pipeline data). Target ini belum tentu tercapai: pada uji periode test, ROP rekomendasi melayani sekitar 70% permintaan (lihat halaman Pemantauan Model).
         </p>
       </div>
     </div>

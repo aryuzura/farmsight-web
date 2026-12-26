@@ -6,6 +6,8 @@ const ModelPerfomance = () => {
   const [models, setModels] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [benchmark, setBenchmark] = useState(null);
+  const [simulasi, setSimulasi] = useState(null);
+  const [kelompokBenchmark, setKelompokBenchmark] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,11 +20,12 @@ const ModelPerfomance = () => {
         setLoading(true);
         setError('');
 
-        const [forecastResponse, inventoryResponse, benchmarkResponse] = await Promise.all([
+        const [forecastResponse, inventoryResponse, benchmarkResponse, simulasiResponse] = await Promise.all([
           fetchApi('/api/forecast'),
           fetchApi('/api/inventory'),
-          // Opsional: data lama belum punya perbandingan benchmark.
+          // Opsional: data lama belum punya perbandingan benchmark / simulasi.
           fetchApi('/api/model/benchmark').catch(() => null),
+          fetchApi('/api/model/simulasi').catch(() => null),
         ]);
 
         if (
@@ -66,11 +69,13 @@ const ModelPerfomance = () => {
             status_produk: item.status_produk ?? null,
             tier_model: item.tier_model ?? null,
             keandalan: item.keandalan ?? null,
+            n_pos_test: normalizeNumber(item.n_pos_test),
           }))
         );
 
         setInventory(inventoryResponse);
         setBenchmark(benchmarkResponse && benchmarkResponse.tersedia ? benchmarkResponse : null);
+        setSimulasi(simulasiResponse && simulasiResponse.tersedia ? simulasiResponse : null);
       } catch (err) {
         if (!cancelled) {
           console.error('Model Performance error:', err);
@@ -120,6 +125,15 @@ const ModelPerfomance = () => {
     return Number(value ?? 0).toLocaleString('id-ID', {
       maximumFractionDigits: 2,
     });
+  };
+
+  const isEvaluatedOnly = (item) =>
+    Boolean(item?.model_terbaik) && item?.status_produk && item.status_produk !== 'aktif';
+
+  const formatPercent = (value, digits = 0) => {
+    const number = Number(value);
+    if (value === null || value === undefined || !Number.isFinite(number)) return '-';
+    return `${(number * 100).toLocaleString('id-ID', { maximumFractionDigits: digits })}%`;
   };
 
   const getCode = (item) =>
@@ -183,6 +197,11 @@ const ModelPerfomance = () => {
       (item) =>
         item.model_terbaik !== null &&
         String(item.model_terbaik).trim() !== ''
+    ).length;
+
+    // Dievaluasi di test tetapi tidak aktif di akhir data: tidak diberi forecast & SS/ROP.
+    const evaluatedOnlyCount = products.filter(
+      (item) => isEvaluatedOnly(item)
     ).length;
 
     const rmseCount = products.filter(
@@ -256,6 +275,7 @@ const ModelPerfomance = () => {
     return {
       products,
       modeledCount,
+      evaluatedOnlyCount,
       notModeledCount: products.length - modeledCount,
       rmseCount,
       safetyStockCount,
@@ -348,6 +368,12 @@ const ModelPerfomance = () => {
             <p className="mt-2 text-3xl font-bold text-green-800">
               {summary.modeledCount}
             </p>
+            {summary.evaluatedOnlyCount > 0 && (
+              <p className="mt-1 text-xs text-green-700">
+                {summary.modeledCount - summary.evaluatedOnlyCount} diberi rekomendasi,{' '}
+                {summary.evaluatedOnlyCount} hanya dievaluasi (tidak aktif)
+              </p>
+            )}
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -541,46 +567,207 @@ const ModelPerfomance = () => {
       </section>
 
       {/* PERBANDINGAN DENGAN BENCHMARK */}
-      {benchmark && (
+      {benchmark && (() => {
+        const kelompok = Array.isArray(benchmark.kelompok) && benchmark.kelompok.length
+          ? benchmark.kelompok
+          : null;
+        const aktif = kelompok ? kelompok[Math.min(kelompokBenchmark, kelompok.length - 1)] : null;
+        const rows = aktif ? aktif.ringkasan : benchmark.ringkasan;
+        const tanpaPenjualan = aktif?.kelompok === 'tanpa_penjualan_test';
+
+        return (
+          <section className="rounded-2xl bg-white p-6 shadow-sm">
+            <h3 className="text-lg font-semibold text-gray-800">
+              Perbandingan dengan 5 Benchmark (Periode Test)
+            </h3>
+            <p className="mt-1 mb-4 text-sm text-gray-500">
+              Model utama (ARIMA dan Croston/SBA) dibandingkan dengan Zero, Mean,
+              SES, TSB, dan Aggregation (ADIDA) pada {benchmark.n_produk} produk
+              yang dievaluasi. Benchmark hanya pembanding dan tidak ikut dipilih.
+              MASE dan RMSSE di bawah 1 berarti lebih baik daripada tebakan naive.
+              Bias = rata-rata (aktual - prediksi): positif berarti meramal terlalu
+              rendah, negatif berarti terlalu tinggi.
+            </p>
+
+            {kelompok && (
+              <div className="mb-4 flex flex-wrap gap-2" role="tablist">
+                {kelompok.map((k, idx) => (
+                  <button
+                    key={k.kelompok}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === kelompokBenchmark}
+                    onClick={() => setKelompokBenchmark(idx)}
+                    className={`rounded-lg border px-3 py-1.5 text-sm ${
+                      idx === kelompokBenchmark
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {k.label} ({k.n_produk})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="max-h-96 overflow-auto rounded-lg border border-gray-200">
+              <table className="min-w-full text-left text-sm text-gray-600">
+                <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-700 shadow-sm">
+                  <tr>
+                    <th className="whitespace-nowrap px-5 py-3">Metode</th>
+                    <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSE</th>
+                    <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSSE</th>
+                    <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MAE</th>
+                    <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MASE</th>
+                    {aktif ? (
+                      <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata Bias</th>
+                    ) : (
+                      <>
+                        <th className="whitespace-nowrap px-5 py-3 text-right">RMSE terkecil</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-right">MAE terkecil</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.metode} className={`border-b hover:bg-gray-50 ${row.utama ? 'bg-blue-50/40' : ''}`}>
+                      <td className="px-5 py-3 font-medium text-gray-900">
+                        {row.label}
+                        {row.utama && (
+                          <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-700">utama</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmse, 3)}</td>
+                      <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmsse, 3)}</td>
+                      <td className="px-5 py-3 text-right">{formatMetric(row.rata_mae, 3)}</td>
+                      <td className="px-5 py-3 text-right">{formatMetric(row.rata_mase, 3)}</td>
+                      {aktif ? (
+                        <td className="px-5 py-3 text-right">{formatMetric(row.rata_bias, 2)}</td>
+                      ) : (
+                        <>
+                          <td className="px-5 py-3 text-right">{row.n_rmse_terkecil ?? '-'} produk</td>
+                          <td className="px-5 py-3 text-right">{row.n_mae_terkecil ?? '-'} produk</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {aktif && (
+              <p className="mt-2 text-xs text-gray-500">
+                Produk: {aktif.kode_produk.join(', ')}
+              </p>
+            )}
+
+            <p className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+              {tanpaPenjualan ? (
+                <>
+                  Produk ini tidak terjual sama sekali di periode test, jadi Zero
+                  otomatis tepat. Croston/SBA tetap meramal level penjualan
+                  terakhir sehingga terlalu tinggi (bias negatif), sedangkan TSB
+                  meluruh saat penjualan berhenti sehingga biasnya kecil. Produk
+                  ini tidak diberi rekomendasi stok bila sudah tidak aktif.
+                </>
+              ) : (
+                <>
+                  Zero (selalu meramal 0) terlihat unggul pada MAE dan MASE karena
+                  sebagian besar minggu test bernilai nol. Pada RMSE dan RMSSE,
+                  Zero justru paling buruk, dan ramalan 0 tidak berguna untuk
+                  menyiapkan stok. Karena itu RMSE dan RMSSE dipakai sebagai acuan
+                  akurasi utama. Selisih antar metode kecil karena data test sedikit.
+                </>
+              )}
+            </p>
+          </section>
+        );
+      })()}
+
+      {/* SIMULASI KEBIJAKAN SS/ROP DI PERIODE TEST */}
+      {simulasi && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
           <h3 className="text-lg font-semibold text-gray-800">
-            Perbandingan dengan 5 Benchmark (Periode Test)
+            Uji Kebijakan SS/ROP dengan Simulasi (Periode Test)
           </h3>
           <p className="mt-1 mb-4 text-sm text-gray-500">
-            Model utama (ARIMA dan Croston/SBA) dibandingkan dengan Zero, Mean,
-            SES, TSB, dan Aggregation (ADIDA) pada {benchmark.n_produk} produk
-            bermodel. Benchmark hanya pembanding dan tidak ikut dipilih. MASE
-            dan RMSSE di bawah 1 berarti lebih baik daripada tebakan naive.
+            SS dan ROP ditetapkan di akhir data train, lalu diuji dengan permintaan
+            harian aktual selama {simulasi.periode}. Pesanan sebesar perkiraan
+            permintaan satu minggu dibuat saat stok mencapai ROP dan tiba setelah
+            lead time. Permintaan yang tidak terlayani dianggap hilang.
+            Service level {formatPercent(simulasi.target_service_level)} adalah
+            target rumus SS, bukan hasil yang pasti tercapai.
           </p>
 
-          <div className="max-h-96 overflow-auto rounded-lg border border-gray-200">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {simulasi.ringkasan.map((r) => (
+              <div
+                key={r.kebijakan}
+                className={`rounded-xl border p-4 ${
+                  r.kebijakan === 'ROP_rekomendasi'
+                    ? 'border-teal-200 bg-teal-50'
+                    : 'border-gray-200'
+                }`}
+              >
+                <p className="text-sm font-medium text-gray-700">{r.label}</p>
+                <p className="mt-2 text-3xl font-bold text-gray-900">
+                  {formatPercent(r.fill_rate_gabungan)}
+                  <span className="ml-2 text-sm font-normal text-gray-500">
+                    permintaan terlayani
+                  </span>
+                </p>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-600">
+                  <dt>Unit tidak terlayani</dt>
+                  <dd className="text-right">
+                    {formatNumber(r.unit_tidak_terlayani)} dari {formatNumber(r.total_demand)}
+                  </dd>
+                  <dt>Hari kehabisan stok</dt>
+                  <dd className="text-right">{r.total_hari_stockout ?? '-'} hari</dd>
+                  <dt>Median CSL</dt>
+                  <dd className="text-right">{formatMetric(r.median_csl, 2)}</dd>
+                  <dt>Median stok akhir bulan</dt>
+                  <dd className="text-right">{formatMetric(r.median_stok_akhir_bulan, 1)} unit</dd>
+                  <dt>Produk dengan fill rate ≥ 95%</dt>
+                  <dd className="text-right">{r.n_fill_rate_ge_95} dari {r.n_produk}</dd>
+                </dl>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 max-h-96 overflow-auto rounded-lg border border-gray-200">
             <table className="min-w-full text-left text-sm text-gray-600">
               <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-700 shadow-sm">
                 <tr>
-                  <th className="whitespace-nowrap px-5 py-3">Metode</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSE</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata RMSSE</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MAE</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">Rata-rata MASE</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">RMSE terkecil</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">MAE terkecil</th>
+                  <th className="whitespace-nowrap px-5 py-3">Kode</th>
+                  <th className="whitespace-nowrap px-5 py-3">Nama Produk</th>
+                  <th className="whitespace-nowrap px-5 py-3">Kebijakan</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">ROP</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Demand Test</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Tidak Terlayani</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Fill Rate</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">CSL</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Hari Stockout</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">Stok Akhir Bulan</th>
                 </tr>
               </thead>
               <tbody>
-                {benchmark.ringkasan.map((row) => (
-                  <tr key={row.metode} className={`border-b hover:bg-gray-50 ${row.utama ? 'bg-blue-50/40' : ''}`}>
-                    <td className="px-5 py-3 font-medium text-gray-900">
-                      {row.label}
-                      {row.utama && (
-                        <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-700">utama</span>
-                      )}
+                {simulasi.produk.map((p) => (
+                  <tr key={`${p.kode_produk}-${p.kebijakan}`} className="border-b hover:bg-gray-50">
+                    <td className="px-5 py-3 font-medium text-gray-900">{p.kode_produk}</td>
+                    <td className="px-5 py-3 text-gray-800">{p.nama_produk ?? '-'}</td>
+                    <td className="px-5 py-3">
+                      {p.kebijakan === 'ROP_rekomendasi' ? 'Rekomendasi' : 'Biasa'}
                     </td>
-                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmse, 3)}</td>
-                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_rmsse, 3)}</td>
-                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_mae, 3)}</td>
-                    <td className="px-5 py-3 text-right">{formatMetric(row.rata_mase, 3)}</td>
-                    <td className="px-5 py-3 text-right">{row.n_rmse_terkecil ?? '-'} produk</td>
-                    <td className="px-5 py-3 text-right">{row.n_mae_terkecil ?? '-'} produk</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(p.rop, 2)}</td>
+                    <td className="px-5 py-3 text-right">{formatNumber(p.demand_test)}</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(p.unit_tidak_terlayani, 1)}</td>
+                    <td className={`px-5 py-3 text-right ${Number(p.fill_rate) < 0.95 ? 'text-amber-700' : 'text-green-700'}`}>
+                      {formatPercent(p.fill_rate)}
+                    </td>
+                    <td className="px-5 py-3 text-right">{formatMetric(p.csl_tercapai, 2)}</td>
+                    <td className="px-5 py-3 text-right">{p.hari_stockout ?? '-'}</td>
+                    <td className="px-5 py-3 text-right">{formatMetric(p.rata2_stok_akhir_bulan, 1)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -588,12 +775,12 @@ const ModelPerfomance = () => {
           </div>
 
           <p className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-            Zero (selalu meramal 0) terlihat unggul pada MAE dan MASE karena
-            sebagian besar minggu test bernilai nol, dan MAE paling kecil bila
-            ramalannya sama dengan median (di sini 0). Pada RMSE dan RMSSE,
-            Zero justru paling buruk, dan ramalan 0 tidak berguna untuk
-            menyiapkan stok. Karena itu RMSE dan RMSSE dipakai sebagai acuan
-            akurasi utama. Selisih antar metode kecil karena data test sedikit.
+            Target 95% belum tercapai karena permintaan yang melonjak dalam satu
+            hari (misalnya saat bazar) melebihi stok yang dihasilkan rumus berbasis
+            error normal. ROP rekomendasi yang memperhitungkan bazar melayani lebih
+            banyak permintaan. Pakai SS/ROP sebagai titik awal pertimbangan, bukan
+            jumlah pesanan pasti. Simulasi ini menguji kebijakan secara hipotetis
+            dan tidak dibandingkan dengan cara pemilik memesan stok selama ini.
           </p>
         </section>
       )}
@@ -702,15 +889,26 @@ const ModelPerfomance = () => {
                   </td>
 
                   <td className="px-5 py-4 text-right">
-                    {formatMetric(item.Safety_Stock)}
+                    {isEvaluatedOnly(item) && item.Safety_Stock === null
+                      ? <span className="text-gray-400">Tidak diberi</span>
+                      : formatMetric(item.Safety_Stock)}
                   </td>
 
                   <td className="px-5 py-4 text-right">
-                    {formatMetric(item.ROP)}
+                    {isEvaluatedOnly(item) && item.ROP === null
+                      ? <span className="text-gray-400">Tidak diberi</span>
+                      : formatMetric(item.ROP)}
                   </td>
 
                   <td className="px-5 py-4">
-                    {item.model_terbaik ? (
+                    {isEvaluatedOnly(item) ? (
+                      <span
+                        className="font-medium text-gray-500"
+                        title="Dievaluasi di periode test, tetapi tidak terjual dalam 26 minggu terakhir sehingga tidak diberi forecast dan SS/ROP."
+                      >
+                        Dievaluasi saja (tidak aktif)
+                      </span>
+                    ) : item.model_terbaik ? (
                       <span className="font-medium text-green-700">
                         Tersedia
                       </span>
@@ -747,7 +945,11 @@ const ModelPerfomance = () => {
 
         <p className="mt-4 text-xs text-gray-500">
           Nilai kosong ditampilkan sebagai "Belum tersedia".
-          Nilai nol tetap ditampilkan sebagai nol.
+          Nilai nol tetap ditampilkan sebagai nol. Kelayakan model ditentukan
+          hanya dari data train (penuh: minimal 12 minggu terjual, ringan: 5-11
+          minggu). Produk berstatus "Dievaluasi saja" tetap diuji di periode
+          test, tetapi tidak diberi forecast dan SS/ROP karena tidak terjual
+          dalam 26 minggu terakhir.
         </p>
       </section>
 

@@ -28,6 +28,7 @@ ENDPOINTS = [
     ("/api/dashboard/skor-operasional", main.get_dashboard_skor_operasional),
     ("/api/lab/data", main.get_lab_data),
     ("/api/model/benchmark", main.get_model_benchmark),
+    ("/api/model/simulasi", main.get_model_simulasi),
 ]
 
 
